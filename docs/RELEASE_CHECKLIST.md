@@ -5,6 +5,7 @@
 - [ ] Set `APP_ENV=production`
 - [ ] Set `AUTH_MODE=entra`
 - [ ] Set `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_REQUIRED_ROLE`
+- [ ] Configure frontend `VITE_ENTRA_TENANT_ID`, `VITE_ENTRA_CLIENT_ID`, `VITE_ENTRA_API_SCOPE`, and redirect URI
 - [ ] Set `DATABASE_URL` to managed PostgreSQL
 - [ ] Set `CORS_ALLOWED_ORIGINS` to explicit HTTPS origins
 - [ ] Store secrets in a managed secrets platform

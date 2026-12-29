@@ -70,6 +70,10 @@ The demo uses `AUTH_MODE=local` and does not require a token. For Entra validati
 
 Protected mutation endpoints require a valid bearer access token. The API identity is exposed through `GET /api/v1/auth/me`.
 
+## Frontend Microsoft sign-in
+
+Set `VITE_AUTH_MODE=entra`, `VITE_ENTRA_TENANT_ID`, `VITE_ENTRA_CLIENT_ID`, and optionally `VITE_ENTRA_API_SCOPE` and `VITE_ENTRA_REDIRECT_URI`. Register the frontend redirect URI in the SPA platform of the Entra app registration. The UI uses MSAL authorization-code sign-in and sends the access token to `/api/v1` requests.
+
 ## Microsoft Graph / SharePoint
 
 The demo uses `GRAPH_MODE=local` and exposes synthetic documents through `GET /api/v1/sharepoint/documents`. For read-only Graph access, set:

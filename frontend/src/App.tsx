@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useIsAuthenticated, useMsal } from '@azure/msal-react'
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import {
   Avatar,
@@ -27,6 +28,7 @@ import {
   Table24Regular,
   Warning24Regular,
 } from '@fluentui/react-icons'
+import { apiFetch, entraMode, signIn, signOut } from './auth.ts'
 
 type Case = {
   case_number: string
@@ -141,6 +143,9 @@ const useStyles = makeStyles({
 function StewardshipApp() {
   const s = useStyles()
   const location = useLocation()
+  const { accounts } = useMsal()
+  const isAuthenticated = useIsAuthenticated()
+  const activeAccount = accounts[0]
   const [cases, setCases] = useState<Case[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -165,24 +170,24 @@ function StewardshipApp() {
 
   useEffect(() => {
     document.title = 'Stewardship One'
-    fetch('/api/v1/cases')
+    apiFetch('/api/v1/cases')
       .then((r) => r.json())
       .then((d) => setCases(d.items))
       .finally(() => setLoading(false))
-    fetch('/api/v1/cases/20961/coc/preview', { method: 'POST' })
+    apiFetch('/api/v1/cases/20961/coc/preview', { method: 'POST' })
       .then((r) => r.ok ? r.json() : null)
       .then((preview) => setCocPreview(preview ? {
         ...preview,
         finished_goods: Array.isArray(preview.finished_goods) ? preview.finished_goods : [],
         blocked_items: Array.isArray(preview.blocked_items) ? preview.blocked_items : [],
       } : null))
-    fetch('/api/v1/cases/000245/supplier-requests')
+    apiFetch('/api/v1/cases/000245/supplier-requests')
       .then((r) => r.ok ? r.json() : null)
       .then((data) => setSupplierRequests(data?.items ?? []))
-    fetch('/api/v1/tasks?status=Open')
+    apiFetch('/api/v1/tasks?status=Open')
       .then((r) => r.ok ? r.json() : null)
       .then((data) => setTasks(data?.items ?? []))
-    fetch('/api/v1/dashboard')
+    apiFetch('/api/v1/dashboard')
       .then((r) => r.ok ? r.json() : null)
       .then((data) => data && setDashboardData({
         completed_cases: data.completed_cases ?? 0,
@@ -190,19 +195,19 @@ function StewardshipApp() {
         declarations: data.declarations ?? 0,
         growth: data.growth ?? { percent: 0, period: 'Overall portfolio growth' },
       }))
-    fetch('/api/v1/cases/20961/bom')
+    apiFetch('/api/v1/cases/20961/bom')
       .then((r) => r.ok ? r.json() : null)
       .then((data) => setBom(data))
-    fetch('/api/v1/cases/20961/assessments')
+    apiFetch('/api/v1/cases/20961/assessments')
       .then((r) => r.ok ? r.json() : null)
       .then((data) => setAssessments(data?.items ?? []))
-    fetch('/api/v1/declarations')
+    apiFetch('/api/v1/declarations')
       .then((r) => r.ok ? r.json() : null)
       .then((data) => setDeclarations(data?.items ?? []))
     Promise.all([
-      fetch('/api/v1/sharepoint/documents').then((r) => r.ok ? r.json() : null),
-      fetch('/api/v1/salesforce/cases').then((r) => r.ok ? r.json() : null),
-      fetch('/api/v1/dataverse/cases').then((r) => r.ok ? r.json() : null),
+      apiFetch('/api/v1/sharepoint/documents').then((r) => r.ok ? r.json() : null),
+      apiFetch('/api/v1/salesforce/cases').then((r) => r.ok ? r.json() : null),
+      apiFetch('/api/v1/dataverse/cases').then((r) => r.ok ? r.json() : null),
     ]).then(([documents, salesforce, dataverse]) => {
       setIntegrationDocuments(documents?.items ?? [])
       setSalesforceCases(salesforce?.items ?? [])
@@ -227,7 +232,7 @@ function StewardshipApp() {
     setIntegrationError('')
     setFlowResult(null)
     try {
-      const response = await fetch('/api/v1/power-automate/trigger', {
+      const response = await apiFetch('/api/v1/power-automate/trigger', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -280,14 +285,25 @@ function StewardshipApp() {
                 setSearchResults([])
                 return
               }
-              fetch(`/api/v1/search?q=${encodeURIComponent(d.value.trim())}`)
+              apiFetch(`/api/v1/search?q=${encodeURIComponent(d.value.trim())}`)
                 .then((r) => r.ok ? r.json() : null)
                 .then((data) => setSearchResults(data?.items ?? []))
             }}
           />
           <div className={s.topActions}>
             <Toolbar><ToolbarButton aria-label="Export" icon={<ArrowDownload24Regular />} disabled /></Toolbar>
-            <Avatar name="Alex Morgan" size={32} />
+            {entraMode ? (
+              isAuthenticated ? (
+                <>
+                  <Avatar name={activeAccount?.name ?? activeAccount?.username ?? 'Microsoft user'} size={32} />
+                  <Button size="small" onClick={() => void signOut()}>Sign out</Button>
+                </>
+              ) : (
+                <Button appearance="primary" size="small" onClick={() => void signIn()}>Sign in</Button>
+              )
+            ) : (
+              <Avatar name="Alex Morgan" size={32} />
+            )}
           </div>
         </header>
         <main className={s.content} id="main-content" tabIndex={-1} aria-busy={loading}>

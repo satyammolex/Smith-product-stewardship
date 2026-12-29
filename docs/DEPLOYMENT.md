@@ -29,6 +29,7 @@ Optional:
 - Salesforce credentials
 - Dataverse credentials
 - Power Automate HTTPS trigger URL
+- Frontend `VITE_AUTH_MODE=entra`, tenant, client, API scope, and redirect URI for Microsoft sign-in
 
 The backend applies the Alembic schema migration during initialization. PostgreSQL 16 is provided locally through Docker Compose. The frontend exposes HTTP headers for frame, MIME, and referrer protection and proxies `/api/` to the backend.
 

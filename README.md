@@ -93,4 +93,17 @@ The demo uses `SALESFORCE_MODE=local` and exposes synthetic cases through `GET /
 
 Use an approved OAuth client-credentials connected app. The adapter is read-only and queries a maximum of 100 open Salesforce case records through the REST API.
 
+## Dataverse
+
+The demo uses `DATAVERSE_MODE=local` and exposes synthetic cases through `GET /api/v1/dataverse/cases`. For read-only Dataverse access, set:
+
+- `DATAVERSE_MODE=dataverse`
+- `DATAVERSE_TENANT_ID`
+- `DATAVERSE_CLIENT_ID`
+- `DATAVERSE_CLIENT_SECRET`
+- `DATAVERSE_ENVIRONMENT_URL`
+- `DATAVERSE_ENTITY_SET` (defaults to `cr000_stewardshipcases`)
+
+Register an Entra application, grant it Dataverse environment permissions, and configure the application user. The adapter is read-only and queries a maximum of 100 table rows.
+
 See [architecture](docs/ARCHITECTURE.md) and [integration readiness](docs/INTEGRATION_READINESS.md).

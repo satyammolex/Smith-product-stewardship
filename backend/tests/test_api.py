@@ -36,6 +36,14 @@ def test_salesforce_cases_are_available_in_local_mode():
     assert all(item["source"] == "local" for item in body["items"])
 
 
+def test_dataverse_cases_are_available_in_local_mode():
+    response = client.get("/api/v1/dataverse/cases")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["total"] >= 1
+    assert all(item["source"] == "local" for item in body["items"])
+
+
 def test_preserves_leading_zero_case_number():
     response = client.get("/api/v1/cases/000245")
     assert response.status_code == 200

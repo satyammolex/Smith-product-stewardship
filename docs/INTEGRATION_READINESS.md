@@ -5,7 +5,7 @@
 | Microsoft Entra ID | Backend foundation ready | App registration, redirect URIs, scopes, RBAC mapping and frontend sign-in |
 | SharePoint/Graph | Read-only adapter ready | Least-privilege app registration, `Files.Read.All` consent and approved document libraries |
 | Salesforce | Read-only adapter ready | Named credential or approved OAuth connected app |
-| Dataverse | Pending | Environment, application identity and table permissions |
+| Dataverse | Read-only adapter ready | Environment, application identity and table permissions |
 | Power Automate | Pending | Approved flows and service account |
 | Local documents | Ready | Synthetic demo documents only |
 

@@ -24,6 +24,7 @@ from .repository import (
 from .auth import require_authenticated
 from .graph import get_document_provider
 from .salesforce import get_salesforce_provider
+from .dataverse import get_dataverse_provider
 
 initialize()
 
@@ -98,6 +99,12 @@ def sharepoint_documents(identity: dict = Depends(require_authenticated)):
 @app.get("/api/v1/salesforce/cases")
 def salesforce_cases(identity: dict = Depends(require_authenticated)):
     items = get_salesforce_provider().list_cases()
+    return {"items": items, "total": len(items)}
+
+
+@app.get("/api/v1/dataverse/cases")
+def dataverse_cases(identity: dict = Depends(require_authenticated)):
+    items = get_dataverse_provider().list_cases()
     return {"items": items, "total": len(items)}
 
 

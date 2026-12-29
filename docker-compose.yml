@@ -1,4 +1,20 @@
 services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: stewardship
+      POSTGRES_USER: stewardship
+      POSTGRES_PASSWORD: stewardship
+    ports:
+      - "5432:5432"
+    volumes:
+      - stewardship-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stewardship -d stewardship"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   backend:
     build:
       context: .
@@ -6,10 +22,11 @@ services:
     ports:
       - "8000:8000"
     environment:
-      DATABASE_PATH: /data/stewardship.db
+      DATABASE_URL: postgresql+psycopg://stewardship:stewardship@postgres:5432/stewardship
       APP_ENV: local
-    volumes:
-      - stewardship-data:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   frontend:
     build:
@@ -20,4 +37,4 @@ services:
       - backend
 
 volumes:
-  stewardship-data:
+  stewardship-postgres:

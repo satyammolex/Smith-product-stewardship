@@ -115,4 +115,15 @@ The demo uses `POWER_AUTOMATE_MODE=local` and accepts approved-flow trigger requ
 
 Trigger URLs must use HTTPS. Requests include an optional `idempotency_key`, which is sent as the `Idempotency-Key` header. Trigger attempts are recorded in the local audit event table.
 
+## PostgreSQL
+
+SQLite remains the default local database. For PostgreSQL, set `DATABASE_URL=postgresql+psycopg://user:password@host:5432/stewardship` and run:
+
+```bash
+.venv/bin/alembic -c alembic.ini upgrade head
+docker compose up --build
+```
+
+Docker Compose provides a PostgreSQL 16 service and starts migrations through the application initialization path.
+
 See [architecture](docs/ARCHITECTURE.md) and [integration readiness](docs/INTEGRATION_READINESS.md).

@@ -1,10 +1,22 @@
 import argparse
+import os
 from pathlib import Path
 
 from app.repository import DB_PATH, initialize
 
 
 def reset_database() -> Path:
+    if os.getenv("DATABASE_URL", "").strip():
+        from alembic import command
+        from alembic.config import Config
+
+        project_root = Path(__file__).resolve().parents[1]
+        config = Config(str(project_root / "alembic.ini"))
+        config.set_main_option("script_location", str(project_root / "backend" / "alembic"))
+        config.set_main_option("sqlalchemy.url", os.environ["DATABASE_URL"])
+        command.downgrade(config, "base")
+        command.upgrade(config, "head")
+        return Path(os.environ["DATABASE_URL"])
     if DB_PATH.exists():
         DB_PATH.unlink()
     initialize()

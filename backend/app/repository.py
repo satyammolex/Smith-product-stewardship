@@ -6,12 +6,87 @@ from typing import Iterable
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 configured_db_path = os.getenv("DATABASE_PATH")
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 DB_PATH = Path(configured_db_path).expanduser() if configured_db_path else PROJECT_ROOT / "stewardship.db"
 if not DB_PATH.is_absolute():
     DB_PATH = (PROJECT_ROOT / DB_PATH).resolve()
 
 
+class PostgresCursor:
+    def __init__(self, cursor):
+        self.cursor = cursor
+
+    def fetchone(self):
+        row = self.cursor.fetchone()
+        return PostgresRow(row) if row else None
+
+    def fetchall(self):
+        return [PostgresRow(row) for row in self.cursor.fetchall()]
+
+    @property
+    def rowcount(self):
+        return self.cursor.rowcount
+
+    @property
+    def lastrowid(self):
+        return self.fetchone()["id"] if self.rowcount else None
+
+
+class PostgresRow(dict):
+    def __getitem__(self, key):
+        if isinstance(key, int):
+            return list(super().values())[key]
+        return super().__getitem__(key)
+
+
+def postgres_sql(query):
+    query = query.replace("INSERT OR IGNORE INTO", "INSERT INTO")
+    question_mark_count = query.count("?")
+    if question_mark_count:
+        query = query.replace("?", "%s")
+    if "INSERT INTO supplier_requests" in query:
+        query = query.rstrip(";") + " ON CONFLICT DO NOTHING"
+    return query
+
+
+class PostgresConnection:
+    def __init__(self, connection):
+        self.connection = connection
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        if exc_type:
+            self.connection.rollback()
+        else:
+            self.connection.commit()
+        self.connection.close()
+
+    def execute(self, query, params=None):
+        cursor = self.connection.execute(postgres_sql(query), params)
+        return PostgresCursor(cursor)
+
+    def executemany(self, query, params):
+        cursor = None
+        for row in params:
+            cursor = self.connection.execute(postgres_sql(query), row)
+        return PostgresCursor(cursor) if cursor else None
+
+    def close(self):
+        self.connection.close()
+
+
 def connect():
+    if DATABASE_URL:
+        import psycopg
+        psycopg_url = DATABASE_URL.replace("postgresql+psycopg://", "postgresql://", 1)
+        if psycopg_url.startswith("postgres://"):
+            psycopg_url = psycopg_url.replace("postgres://", "postgresql://", 1)
+
+        connection = psycopg.connect(psycopg_url, row_factory=psycopg.rows.dict_row)
+        connection.execute("SET application_name = 'stewardship-one'")
+        return PostgresConnection(connection)
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(DB_PATH)
     connection.row_factory = sqlite3.Row
@@ -21,6 +96,21 @@ def connect():
 
 
 def initialize():
+    if DATABASE_URL:
+        from alembic import command
+        from alembic.config import Config
+
+        project_root = Path(__file__).resolve().parents[2]
+        alembic_config = Config(str(project_root / "alembic.ini"))
+        alembic_config.set_main_option("script_location", str(project_root / "backend" / "alembic"))
+        alembic_config.set_main_option("sqlalchemy.url", DATABASE_URL)
+        command.upgrade(alembic_config, "head")
+        with connect() as db:
+            count = db.execute("SELECT COUNT(*) FROM cases").fetchone()[0]
+            if count == 0:
+                seed(db)
+        return
+
     with connect() as db:
         db.executescript(
             """
@@ -305,8 +395,16 @@ def list_cases(search=None, status=None):
             "owner": r["owner"],
             "stage": r["stage"],
             "status": r["status"],
-            "requested_regulations": json.loads(r["requested_regulations"]),
-            "finished_goods": json.loads(r["finished_goods"]),
+            "requested_regulations": (
+                r["requested_regulations"]
+                if isinstance(r["requested_regulations"], list)
+                else json.loads(r["requested_regulations"])
+            ),
+            "finished_goods": (
+                r["finished_goods"]
+                if isinstance(r["finished_goods"], list)
+                else json.loads(r["finished_goods"])
+            ),
             "opened_at": r["opened_at"],
             "updated_at": r["updated_at"],
         }
@@ -452,10 +550,18 @@ def list_coc_certificates(case_number=None):
         {
             "certificate_number": r["certificate_number"],
             "case_number": r["case_number"],
-            "finished_goods": json.loads(r["finished_goods"]),
+            "finished_goods": (
+                r["finished_goods"]
+                if isinstance(r["finished_goods"], list)
+                else json.loads(r["finished_goods"])
+            ),
             "issued_by": r["issued_by"],
             "approval_identity": r["approval_identity"],
-            "evidence_references": json.loads(r["evidence_references"]),
+            "evidence_references": (
+                r["evidence_references"]
+                if isinstance(r["evidence_references"], list)
+                else json.loads(r["evidence_references"])
+            ),
             "issue_status": r["issue_status"],
             "issued_at": r["issued_at"],
         }

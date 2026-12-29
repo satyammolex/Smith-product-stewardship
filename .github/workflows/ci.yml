@@ -59,9 +59,11 @@ jobs:
           docker compose ps
           docker compose logs
           exit 1
-      - run: test "$(curl -sS -o /tmp/smoke-health.json -w '%{http_code}' http://127.0.0.1:5173/api/v1/health)" = "200"
-      - run: test "$(curl -sS -o /tmp/smoke-mutation.json -w '%{http_code}' -X POST http://127.0.0.1:5173/api/v1/power-automate/trigger -H 'Content-Type: application/json' -d '{"case_number":"20961","action":"supplier-followup"}')" = "401"
-      - if: always()
+      - run: |
+          test "$(curl -sS -o /tmp/smoke-health.json -w '%{http_code}' http://127.0.0.1:5173/api/v1/health)" = "200"
+      - run: |
+          test "$(curl -sS -o /tmp/smoke-mutation.json -w '%{http_code}' -X POST http://127.0.0.1:5173/api/v1/power-automate/trigger -H 'Content-Type: application/json' -d '{"case_number":"20961","action":"supplier-followup"}')" = "401"
+      - if: ${{ always() }}
         run: POSTGRES_PASSWORD=test docker compose down -v
 
   postgres-test:

@@ -120,6 +120,11 @@ function StewardshipApp() {
   const [assessments, setAssessments] = useState<Assessment[]>([])
   const [declarations, setDeclarations] = useState<Declaration[]>([])
   const [searchResults, setSearchResults] = useState<Array<{ type: string; title: string; subtitle: string }>>([])
+  const [integrationDocuments, setIntegrationDocuments] = useState<Array<{ id: string; name: string; web_url: string | null; source: string }>>([])
+  const [salesforceCases, setSalesforceCases] = useState<Array<{ id: string; case_number: string; customer: string; status: string; source: string }>>([])
+  const [dataverseCases, setDataverseCases] = useState<Array<{ id: string; case_number: string; customer: string; status: string; source: string }>>([])
+  const [integrationError, setIntegrationError] = useState('')
+  const [flowResult, setFlowResult] = useState<{ status: string; source: string; flow_run_id: string | null } | null>(null)
 
   useEffect(() => {
     fetch('/api/v1/cases')
@@ -156,6 +161,18 @@ function StewardshipApp() {
     fetch('/api/v1/declarations')
       .then((r) => r.ok ? r.json() : null)
       .then((data) => setDeclarations(data?.items ?? []))
+    Promise.all([
+      fetch('/api/v1/sharepoint/documents').then((r) => r.ok ? r.json() : null),
+      fetch('/api/v1/salesforce/cases').then((r) => r.ok ? r.json() : null),
+      fetch('/api/v1/dataverse/cases').then((r) => r.ok ? r.json() : null),
+    ]).then(([documents, salesforce, dataverse]) => {
+      setIntegrationDocuments(documents?.items ?? [])
+      setSalesforceCases(salesforce?.items ?? [])
+      setDataverseCases(dataverse?.items ?? [])
+      if (!documents || !salesforce || !dataverse) {
+        setIntegrationError('One or more integration providers were unavailable.')
+      }
+    }).catch(() => setIntegrationError('Integration providers could not be reached.'))
   }, [])
 
   const navItems = [
@@ -165,7 +182,36 @@ function StewardshipApp() {
     [DocumentTable24Regular, 'Declarations', '/declarations'],
     [ShieldTask24Regular, 'Evidence Review', '/evidence'],
     [Person24Regular, 'Suppliers', '/suppliers'],
+    [Apps24Regular, 'Integrations', '/integrations'],
   ] as const
+
+  const triggerPowerAutomate = async () => {
+    setIntegrationError('')
+    setFlowResult(null)
+    try {
+      const response = await fetch('/api/v1/power-automate/trigger', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          case_number: '20961',
+          action: 'supplier-followup',
+          idempotency_key: `SYN-FRONTEND-${Date.now()}`,
+        }),
+      })
+      if (!response.ok) {
+        setIntegrationError(`Power Automate trigger failed (${response.status}).`)
+        return
+      }
+      const data = await response.json()
+      setFlowResult({
+        status: data.status,
+        source: data.source,
+        flow_run_id: data.flow_run_id ?? null,
+      })
+    } catch {
+      setIntegrationError('Power Automate trigger could not be reached.')
+    }
+  }
 
   return (
     <div className={s.root}>
@@ -508,6 +554,75 @@ function StewardshipApp() {
                 ) : <Text size={200}>No synthetic supplier requests.</Text>}
               </Card>
             )}
+            {location.pathname === '/integrations' && (
+              <>
+                {integrationError && (
+                  <Card>
+                    <CardHeader header={<Text weight="semibold">Integration status</Text>} />
+                    <Text size={200}>{integrationError}</Text>
+                  </Card>
+                )}
+                <Card>
+                  <CardHeader header={<Text weight="semibold">SharePoint / Microsoft Graph documents</Text>} />
+                  {integrationDocuments.length ? (
+                    <table className={s.table}>
+                      <thead><tr><th className={s.th}>Document</th><th className={s.th}>Source</th><th className={s.th}>ID</th></tr></thead>
+                      <tbody>{integrationDocuments.map((document) => (
+                        <tr key={document.id}>
+                          <td className={s.td}><strong>{document.name}</strong></td>
+                          <td className={s.td}><span className={s.badge}>{document.source}</span></td>
+                          <td className={s.td}>{document.id}</td>
+                        </tr>
+                      ))}</tbody>
+                    </table>
+                  ) : <Spinner />}
+                </Card>
+                <Card>
+                  <CardHeader header={<Text weight="semibold">Salesforce cases</Text>} />
+                  {salesforceCases.length ? (
+                    <table className={s.table}>
+                      <thead><tr><th className={s.th}>Case</th><th className={s.th}>Customer</th><th className={s.th}>Status</th><th className={s.th}>Source</th></tr></thead>
+                      <tbody>{salesforceCases.map((item) => (
+                        <tr key={item.id}>
+                          <td className={s.td}><strong>{item.case_number}</strong></td>
+                          <td className={s.td}>{item.customer}</td>
+                          <td className={s.td}><span className={s.badge}>{item.status}</span></td>
+                          <td className={s.td}>{item.source}</td>
+                        </tr>
+                      ))}</tbody>
+                    </table>
+                  ) : <Spinner />}
+                </Card>
+                <Card>
+                  <CardHeader header={<Text weight="semibold">Dataverse cases</Text>} />
+                  {dataverseCases.length ? (
+                    <table className={s.table}>
+                      <thead><tr><th className={s.th}>Case</th><th className={s.th}>Customer</th><th className={s.th}>Status</th><th className={s.th}>Source</th></tr></thead>
+                      <tbody>{dataverseCases.map((item) => (
+                        <tr key={item.id}>
+                          <td className={s.td}><strong>{item.case_number}</strong></td>
+                          <td className={s.td}>{item.customer}</td>
+                          <td className={s.td}><span className={s.badge}>{item.status}</span></td>
+                          <td className={s.td}>{item.source}</td>
+                        </tr>
+                      ))}</tbody>
+                    </table>
+                  ) : <Spinner />}
+                </Card>
+                <Card>
+                  <CardHeader
+                    header={<Text weight="semibold">Power Automate</Text>}
+                    action={<Button size="small" onClick={triggerPowerAutomate}>Trigger demo flow</Button>}
+                  />
+                  {flowResult ? (
+                    <Text size={200}>
+                      {flowResult.status} · {flowResult.source}
+                      {flowResult.flow_run_id ? ` · ${flowResult.flow_run_id}` : ''}
+                    </Text>
+                  ) : <Text size={200}>No flow triggered in this session.</Text>}
+                </Card>
+              </>
+            )}
           </>
           )}
         </main>
@@ -540,6 +655,7 @@ export default function App() {
         <Route path="/declarations" element={<StewardshipApp />} />
         <Route path="/evidence" element={<StewardshipApp />} />
         <Route path="/suppliers" element={<StewardshipApp />} />
+        <Route path="/integrations" element={<StewardshipApp />} />
       </Routes>
     </BrowserRouter>
   )

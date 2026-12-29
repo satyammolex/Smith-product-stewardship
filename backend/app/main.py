@@ -22,6 +22,7 @@ from .repository import (
     record_flow_trigger,
     record_supplier_followup,
     update_assessment,
+    connect,
 )
 from .auth import require_authenticated
 from .graph import get_document_provider
@@ -32,6 +33,7 @@ from .security import (
     RateLimitMiddleware,
     RequestSizeMiddleware,
     SecurityHeadersMiddleware,
+    StructuredLoggingMiddleware,
 )
 from .auth import validate_auth_configuration
 
@@ -72,6 +74,7 @@ app.add_middleware(
 app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(RequestSizeMiddleware)
 app.add_middleware(RateLimitMiddleware)
+app.add_middleware(StructuredLoggingMiddleware)
 
 
 class CaseSummary(BaseModel):
@@ -131,6 +134,16 @@ def health():
     database = "PostgreSQL" if os.getenv("DATABASE_URL", "").strip() else "local SQLite"
     mode = os.getenv("APP_ENV", "local").strip().lower()
     return {"status": "ok", "mode": mode, "database": database, "live_integrations": "pending"}
+
+
+@app.get("/api/v1/ready", tags=["system"])
+def ready():
+    try:
+        with connect() as db:
+            db.execute("SELECT 1").fetchone()
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Database is unavailable") from exc
+    return {"status": "ready"}
 
 
 @app.get("/api/v1/auth/me", tags=["system"])

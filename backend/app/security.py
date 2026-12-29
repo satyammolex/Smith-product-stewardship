@@ -1,5 +1,7 @@
 import os
 import time
+import json
+import logging
 from collections import defaultdict, deque
 
 from starlette.datastructures import Headers
@@ -17,6 +19,24 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
         if os.getenv("APP_ENV", "local").strip().lower() == "production":
             response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+        return response
+
+
+class StructuredLoggingMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request, call_next):
+        response = await call_next(request)
+        client = request.client.host if request.client else "unknown"
+        logging.getLogger("stewardship.request").info(
+            json.dumps(
+                {
+                    "method": request.method,
+                    "path": request.url.path,
+                    "status": response.status_code,
+                    "client": client,
+                },
+                sort_keys=True,
+            )
+        )
         return response
 
 

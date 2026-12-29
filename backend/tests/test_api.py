@@ -21,6 +21,12 @@ def test_health_reports_configured_environment(monkeypatch):
     assert response.json()["mode"] == "production"
 
 
+def test_readiness_reports_database_status():
+    response = client.get("/api/v1/ready")
+    assert response.status_code == 200
+    assert response.json()["status"] == "ready"
+
+
 def test_local_auth_identity_is_available():
     response = client.get("/api/v1/auth/me")
     assert response.status_code == 200

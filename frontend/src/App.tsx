@@ -216,7 +216,7 @@ function StewardshipApp() {
         setIntegrationError('One or more integration providers were unavailable.')
       }
     }).catch(() => setIntegrationError('Integration providers could not be reached.'))
-  }, [])
+  }, [isAuthenticated])
 
   const navItems = [
     [Home24Regular, 'Dashboard', '/dashboard'],

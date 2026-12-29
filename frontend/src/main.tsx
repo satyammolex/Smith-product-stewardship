@@ -9,6 +9,10 @@ async function bootstrap() {
   if (entraMode && msalInstance) {
     await msalInstance.initialize()
     await msalInstance.handleRedirectPromise()
+    const accounts = msalInstance.getAllAccounts()
+    if (accounts.length > 0) {
+      msalInstance.setActiveAccount(accounts[0])
+    }
   }
 
   createRoot(document.getElementById('root')!).render(

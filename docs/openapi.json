@@ -957,6 +957,25 @@
         ]
       }
     },
+    "/api/v1/ready": {
+      "get": {
+        "operationId": "ready_api_v1_ready_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Ready",
+        "tags": [
+          "system"
+        ]
+      }
+    },
     "/api/v1/salesforce/cases": {
       "get": {
         "operationId": "salesforce_cases_api_v1_salesforce_cases_get",

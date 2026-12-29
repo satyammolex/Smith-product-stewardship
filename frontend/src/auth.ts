@@ -49,7 +49,10 @@ export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Pr
     return fetch(input, init)
   }
 
-  const account = msalInstance.getActiveAccount()
+  const account =
+    msalInstance.getActiveAccount() ??
+    msalInstance.getAllAccounts()[0] ??
+    null
   if (!account) {
     return fetch(input, init)
   }

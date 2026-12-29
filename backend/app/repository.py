@@ -106,17 +106,19 @@ def initialize():
         from alembic import command
         from alembic.config import Config
 
-        project_root = Path(__file__).resolve().parents[2]
-        alembic_ini = Path("/app/alembic.ini")
-        if not alembic_ini.exists():
-            alembic_ini = project_root / "alembic.ini"
-        alembic_config = Config(str(alembic_ini))
-        migration_dir = Path("/app/alembic")
-        if not migration_dir.exists():
-            migration_dir = project_root / "backend" / "alembic"
-        alembic_config.set_main_option("script_location", str(migration_dir))
-        alembic_config.set_main_option("sqlalchemy.url", DATABASE_URL)
-        command.upgrade(alembic_config, "head")
+        migrate_on_startup = os.getenv("MIGRATE_ON_STARTUP", "1").strip().lower() in {"1", "true", "yes"}
+        if migrate_on_startup:
+            project_root = Path(__file__).resolve().parents[2]
+            alembic_ini = Path("/app/alembic.ini")
+            if not alembic_ini.exists():
+                alembic_ini = project_root / "alembic.ini"
+            alembic_config = Config(str(alembic_ini))
+            migration_dir = Path("/app/alembic")
+            if not migration_dir.exists():
+                migration_dir = project_root / "backend" / "alembic"
+            alembic_config.set_main_option("script_location", str(migration_dir))
+            alembic_config.set_main_option("sqlalchemy.url", DATABASE_URL)
+            command.upgrade(alembic_config, "head")
         with connect() as db:
             count = db.execute("SELECT COUNT(*) FROM cases").fetchone()[0]
             if count == 0:

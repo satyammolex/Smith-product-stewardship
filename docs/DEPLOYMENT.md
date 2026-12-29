@@ -37,6 +37,8 @@ TLS should terminate at a reverse proxy or platform ingress. The application con
 
 Production Docker deployments default to Entra authentication. `AUTH_MODE=local` is rejected when `APP_ENV=production`, and Entra startup requires tenant ID, client ID, and an application role. PostgreSQL is bound to host loopback for local Compose access rather than all network interfaces.
 
+Use `scripts/pg-backup.sh` to create a PostgreSQL custom-format backup and `scripts/pg-restore.sh <backup.dump>` for an approved restore. Never run restore against a live database without a rollback window and verified backup.
+
 ## Security controls
 
 Configure these values explicitly for production:

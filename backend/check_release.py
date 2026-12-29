@@ -24,8 +24,30 @@ def check_release() -> None:
         "ENTRA_CLIENT_ID",
         "ENTRA_REQUIRED_ROLE",
         "CORS_ALLOWED_ORIGINS",
+        "VITE_ENTRA_TENANT_ID",
+        "VITE_ENTRA_CLIENT_ID",
+        "VITE_ENTRA_API_SCOPE",
     ):
         required(name)
+
+    if os.getenv("VITE_AUTH_MODE", "").strip().lower() != "entra":
+        raise RuntimeError("VITE_AUTH_MODE must be entra in production")
+
+    integration_requirements = {
+        "GRAPH_MODE": ("graph", "GRAPH_TENANT_ID", "GRAPH_CLIENT_ID", "GRAPH_CLIENT_SECRET", "GRAPH_DRIVE_ID"),
+        "SALESFORCE_MODE": ("salesforce", "SALESFORCE_INSTANCE_URL", "SALESFORCE_CLIENT_ID", "SALESFORCE_CLIENT_SECRET"),
+        "DATAVERSE_MODE": ("dataverse", "DATAVERSE_TENANT_ID", "DATAVERSE_CLIENT_ID", "DATAVERSE_CLIENT_SECRET", "DATAVERSE_ENVIRONMENT_URL"),
+        "POWER_AUTOMATE_MODE": ("power-automate", "POWER_AUTOMATE_TRIGGER_URL"),
+    }
+    for mode_name, values in integration_requirements.items():
+        live_mode = values[0]
+        credential_names = values[1:]
+        mode_value = os.getenv(mode_name, "local").strip().lower()
+        if mode_value not in {"local", live_mode}:
+            raise RuntimeError(f"Unsupported mode for {mode_name}")
+        if mode_value != "local":
+            for credential_name in credential_names:
+                required(credential_name)
 
     cors_origins = os.getenv("CORS_ALLOWED_ORIGINS", "")
     for origin in cors_origins.split(","):

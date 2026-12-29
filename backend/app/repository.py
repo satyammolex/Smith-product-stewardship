@@ -29,7 +29,13 @@ class PostgresCursor:
 
     @property
     def lastrowid(self):
-        return self.fetchone()["id"] if self.rowcount else None
+        if not self.rowcount:
+            return None
+        try:
+            row = self.cursor.fetchone()
+            return row["id"] if row else None
+        except Exception:
+            return None
 
 
 class PostgresRow(dict):
@@ -115,6 +121,28 @@ def initialize():
             count = db.execute("SELECT COUNT(*) FROM cases").fetchone()[0]
             if count == 0:
                 seed(db)
+            task_count = db.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
+            if task_count == 0:
+                db.executemany(
+                    "INSERT INTO tasks(title, description, case_number, assignee, task_type, due_at, priority, status) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, 'Open')",
+                    [
+                        ("Review unresolved evidence", "Complete RoHS and PFAS evidence review.",
+                         "20961", "Alex Morgan", "Evidence Review", "2026-12-29", "High"),
+                        ("Follow up with supplier", "Request complete declaration and supplier contact.",
+                         "000245", "Jamie Chen", "Supplier Follow-up", "2026-12-30", "Normal"),
+                        ("Approve reconciliation", "Review proposed tracker changes.",
+                         "20961", "Synthetic Manager", "Tracker Approval", "2026-12-31", "Normal"),
+                    ],
+                )
+            notification_count = db.execute("SELECT COUNT(*) FROM notifications").fetchone()[0]
+            if notification_count == 0:
+                db.execute(
+                    "INSERT INTO notifications(recipient, title, message, case_number) "
+                    "VALUES (?, ?, ?, ?)",
+                    ("Alex Morgan", "Evidence review required",
+                     "Case 20961 has 2 unresolved assessment items.", "20961"),
+                )
         return
 
     with connect() as db:
@@ -479,7 +507,8 @@ def get_tracker_preview(case_number):
         ).fetchone()
         if not change_set:
             cursor = db.execute(
-                "INSERT INTO tracker_change_sets(case_number) VALUES (?)",
+                "INSERT INTO tracker_change_sets(case_number) VALUES (?)"
+                + (" RETURNING id" if DATABASE_URL else ""),
                 (case_number,),
             )
             change_set_id = cursor.lastrowid

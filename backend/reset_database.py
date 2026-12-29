@@ -22,6 +22,7 @@ def reset_database() -> Path:
         config.set_main_option("sqlalchemy.url", os.environ["DATABASE_URL"])
         command.downgrade(config, "base")
         command.upgrade(config, "head")
+        initialize()
         return Path(os.environ["DATABASE_URL"])
     if DB_PATH.exists():
         DB_PATH.unlink()

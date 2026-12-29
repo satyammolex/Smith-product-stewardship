@@ -1,6 +1,9 @@
 import sqlite3
+import os
 import sys
 from pathlib import Path
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -8,6 +11,8 @@ from app.repository import DB_PATH, connect, initialize
 
 
 def test_database_schema_is_migrated_and_indexed():
+    if os.getenv("DATABASE_URL", "").strip():
+        pytest.skip("SQLite-specific schema test")
     initialize()
 
     with connect() as db:
@@ -24,6 +29,8 @@ def test_database_schema_is_migrated_and_indexed():
 
 
 def test_database_enforces_foreign_keys():
+    if os.getenv("DATABASE_URL", "").strip():
+        pytest.skip("Covered by the PostgreSQL integration job")
     initialize()
 
     try:
@@ -39,6 +46,8 @@ def test_database_enforces_foreign_keys():
 
 
 def test_initialize_is_idempotent():
+    if os.getenv("DATABASE_URL", "").strip():
+        pytest.skip("SQLite-specific migration table test")
     initialize()
     initialize()
 
@@ -50,6 +59,8 @@ def test_initialize_is_idempotent():
 
 
 def test_reset_database_returns_synthetic_seed_state():
+    if os.getenv("DATABASE_URL", "").strip():
+        pytest.skip("Covered by the PostgreSQL integration job")
     from reset_database import reset_database
 
     reset_database()

@@ -39,7 +39,13 @@ initialize()
 app = FastAPI(
     title="Stewardship One API",
     version="0.1.0",
-    description="Synthetic Product Stewardship workflow API",
+    description="Synthetic Product Stewardship workflow API. All data is fictional and local-mode writes are demonstration operations.",
+    contact={"name": "Stewardship One", "url": "https://github.com/satyammolex/Smith-product-stewardship"},
+    openapi_tags=[
+        {"name": "system", "description": "Service health and authenticated identity"},
+        {"name": "cases", "description": "Case, BOM, evidence, and CoC workflows"},
+        {"name": "integrations", "description": "SharePoint, Salesforce, Dataverse, and Power Automate adapters"},
+    ],
     docs_url=None if os.getenv("APP_ENV", "local").strip().lower() == "production" else "/docs",
     redoc_url=None if os.getenv("APP_ENV", "local").strip().lower() == "production" else "/redoc",
     openapi_url=None if os.getenv("APP_ENV", "local").strip().lower() == "production" else "/openapi.json",
@@ -110,37 +116,37 @@ class FlowTrigger(BaseModel):
     idempotency_key: str | None = Field(default=None, max_length=200)
 
 
-@app.get("/api/v1/health")
+@app.get("/api/v1/health", tags=["system"])
 def health():
     import os
     database = "PostgreSQL" if os.getenv("DATABASE_URL", "").strip() else "local SQLite"
     return {"status": "ok", "mode": "local", "database": database, "live_integrations": "pending"}
 
 
-@app.get("/api/v1/auth/me")
+@app.get("/api/v1/auth/me", tags=["system"])
 def auth_me(identity: dict = Depends(require_authenticated)):
     return identity
 
 
-@app.get("/api/v1/sharepoint/documents")
+@app.get("/api/v1/sharepoint/documents", tags=["integrations"])
 def sharepoint_documents(identity: dict = Depends(require_authenticated)):
     items = get_document_provider().list_documents()
     return {"items": items, "total": len(items)}
 
 
-@app.get("/api/v1/salesforce/cases")
+@app.get("/api/v1/salesforce/cases", tags=["integrations"])
 def salesforce_cases(identity: dict = Depends(require_authenticated)):
     items = get_salesforce_provider().list_cases()
     return {"items": items, "total": len(items)}
 
 
-@app.get("/api/v1/dataverse/cases")
+@app.get("/api/v1/dataverse/cases", tags=["integrations"])
 def dataverse_cases(identity: dict = Depends(require_authenticated)):
     items = get_dataverse_provider().list_cases()
     return {"items": items, "total": len(items)}
 
 
-@app.post("/api/v1/power-automate/trigger")
+@app.post("/api/v1/power-automate/trigger", tags=["integrations"])
 def power_automate_trigger(
     trigger: FlowTrigger,
     identity: dict = Depends(require_authenticated),

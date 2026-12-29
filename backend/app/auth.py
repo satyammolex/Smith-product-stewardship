@@ -3,11 +3,13 @@ import time
 
 import httpx
 import jwt
-from fastapi import Header, HTTPException
+from fastapi import Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 
 JWKS_CACHE_TTL_SECONDS = 3600
 _jwks_cache = {"value": None, "expires_at": 0.0}
+bearer_scheme = HTTPBearer(auto_error=False)
 
 
 def auth_mode() -> str:
@@ -31,7 +33,9 @@ def _get_jwks(jwks_uri: str) -> dict:
     return value
 
 
-def require_authenticated(authorization: str | None = Header(default=None)):
+def require_authenticated(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+):
     if auth_mode() == "local":
         return {
             "subject": "local-demo",
@@ -45,10 +49,10 @@ def require_authenticated(authorization: str | None = Header(default=None)):
     if not tenant_id or not client_id:
         raise HTTPException(status_code=503, detail="Microsoft Entra ID is not configured")
 
-    if not authorization or not authorization.lower().startswith("bearer "):
+    if not credentials:
         raise HTTPException(status_code=401, detail="Bearer access token is required")
 
-    token = authorization.split(None, 1)[1].strip()
+    token = credentials.credentials.strip()
     jwks_uri = jwks_uri or f"https://login.microsoftonline.com/{tenant_id}/discovery/v2.0/keys"
     try:
         jwks = _get_jwks(jwks_uri)

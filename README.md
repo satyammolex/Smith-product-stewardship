@@ -129,3 +129,5 @@ Docker Compose provides a PostgreSQL 16 service and starts migrations through th
 See [deployment configuration](docs/DEPLOYMENT.md) for environment and container setup.
 
 See [architecture](docs/ARCHITECTURE.md) and [integration readiness](docs/INTEGRATION_READINESS.md).
+
+See [API documentation](docs/API.md) and the [OpenAPI 3 contract](docs/openapi.json).

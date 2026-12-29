@@ -14,6 +14,12 @@ def test_health_is_demo_only():
     assert response.json()["mode"] == "local"
 
 
+def test_local_auth_identity_is_available():
+    response = client.get("/api/v1/auth/me")
+    assert response.status_code == 200
+    assert response.json()["subject"] == "local-demo"
+
+
 def test_preserves_leading_zero_case_number():
     response = client.get("/api/v1/cases/000245")
     assert response.status_code == 200

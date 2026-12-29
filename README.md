@@ -57,4 +57,17 @@ FastAPI documentation is available at `http://localhost:8000/docs` while the bac
 - `GET /api/v1/cases/{case_number}/assessments`
 - `GET /api/v1/search?q=...`
 
+## Microsoft Entra ID
+
+The demo uses `AUTH_MODE=local` and does not require a token. For Entra validation, set:
+
+- `AUTH_MODE=entra`
+- `ENTRA_TENANT_ID`
+- `ENTRA_CLIENT_ID`
+- `ENTRA_JWKS_URI` (optional when the tenant discovery endpoint is sufficient)
+- `ENTRA_ISSUER` (optional; defaults to the tenant v2 issuer)
+- `ENTRA_REQUIRED_ROLE` (optional application role)
+
+Protected mutation endpoints require a valid bearer access token. The API identity is exposed through `GET /api/v1/auth/me`.
+
 See [architecture](docs/ARCHITECTURE.md) and [integration readiness](docs/INTEGRATION_READINESS.md).

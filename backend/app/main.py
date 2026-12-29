@@ -1,6 +1,6 @@
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from .repository import (
@@ -21,6 +21,7 @@ from .repository import (
     record_supplier_followup,
     update_assessment,
 )
+from .auth import require_authenticated
 
 initialize()
 
@@ -81,6 +82,11 @@ def health():
     return {"status": "ok", "mode": "local", "database": "local SQLite", "live_integrations": "pending"}
 
 
+@app.get("/api/v1/auth/me")
+def auth_me(identity: dict = Depends(require_authenticated)):
+    return identity
+
+
 @app.get("/api/v1/dashboard")
 def dashboard():
     cases = repository_cases()
@@ -131,7 +137,11 @@ def get_assessments(case_number: str):
 
 
 @app.post("/api/v1/cases/{case_number}/evidence/review")
-def review_evidence(case_number: str, review: EvidenceReview):
+def review_evidence(
+    case_number: str,
+    review: EvidenceReview,
+    identity: dict = Depends(require_authenticated),
+):
     if review.decision not in {"Approved", "Rejected", "Pending Review"}:
         raise HTTPException(status_code=422, detail="Unsupported review decision")
     if not update_assessment(
@@ -139,7 +149,7 @@ def review_evidence(case_number: str, review: EvidenceReview):
         review.part,
         review.regulation,
         review.decision,
-        review.reviewer,
+        identity["name"] or review.reviewer,
     ):
         raise HTTPException(status_code=404, detail="Assessment not found")
     return {"case_number": case_number, "result": "recorded", "decision": review.decision}
@@ -175,8 +185,13 @@ def coc_preview(case_number: str):
 
 
 @app.post("/api/v1/cases/{case_number}/coc/issue")
-def coc_issue(case_number: str, issue: CoCIssue):
-    certificate, error = issue_coc_certificate(case_number, issue.approver)
+def coc_issue(
+    case_number: str,
+    issue: CoCIssue,
+    identity: dict = Depends(require_authenticated),
+):
+    approver = identity["name"] or issue.approver
+    certificate, error = issue_coc_certificate(case_number, approver)
     if error:
         raise HTTPException(status_code=409, detail=error)
     return certificate
@@ -198,10 +213,15 @@ def supplier_requests(case_number: str):
 
 
 @app.post("/api/v1/supplier-requests/{request_id}/followups")
-def supplier_followup(request_id: int, followup: SupplierFollowup):
+def supplier_followup(
+    request_id: int,
+    followup: SupplierFollowup,
+    identity: dict = Depends(require_authenticated),
+):
     if not followup.note.strip():
         raise HTTPException(status_code=422, detail="Follow-up note is required")
-    if not record_supplier_followup(request_id, followup.actor, followup.note):
+    actor = identity["name"] or followup.actor
+    if not record_supplier_followup(request_id, actor, followup.note):
         raise HTTPException(status_code=404, detail="Supplier request not found")
     return {"request_id": request_id, "result": "recorded"}
 
@@ -213,8 +233,13 @@ def tasks(assignee: Optional[str] = None, status: Optional[str] = None):
 
 
 @app.post("/api/v1/tasks/{task_id}/complete")
-def complete(task_id: int, completion: TaskCompletion):
-    if not complete_task(task_id, completion.actor):
+def complete(
+    task_id: int,
+    completion: TaskCompletion,
+    identity: dict = Depends(require_authenticated),
+):
+    actor = identity["name"] or completion.actor
+    if not complete_task(task_id, actor):
         raise HTTPException(status_code=404, detail="Task not found")
     return {"task_id": task_id, "status": "Completed"}
 
@@ -227,7 +252,10 @@ def notifications(recipient: Optional[str] = None):
 
 
 @app.post("/api/v1/notifications/{notification_id}/read")
-def notification_read(notification_id: int):
+def notification_read(
+    notification_id: int,
+    identity: dict = Depends(require_authenticated),
+):
     if not mark_notification_read(notification_id):
         raise HTTPException(status_code=404, detail="Notification not found")
     return {"notification_id": notification_id, "status": "Read"}
@@ -242,8 +270,13 @@ def tracker_preview(case_number: str):
 
 
 @app.post("/api/v1/cases/{case_number}/tracker/approve")
-def tracker_approve(case_number: str, approval: TrackerApproval):
-    preview = approve_tracker_preview(case_number, approval.approver)
+def tracker_approve(
+    case_number: str,
+    approval: TrackerApproval,
+    identity: dict = Depends(require_authenticated),
+):
+    approver = identity["name"] or approval.approver
+    preview = approve_tracker_preview(case_number, approver)
     if not preview:
         raise HTTPException(status_code=404, detail="Tracker change set not found")
     return preview

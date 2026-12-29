@@ -2,7 +2,7 @@
 
 | Integration | Demo status | Production prerequisite |
 |---|---|---|
-| Microsoft Entra ID | Pending | App registration, redirect URIs, scopes and RBAC mapping |
+| Microsoft Entra ID | Backend foundation ready | App registration, redirect URIs, scopes, RBAC mapping and frontend sign-in |
 | SharePoint/Graph | Pending | Least-privilege app registration and approved document libraries |
 | Salesforce | Pending | Named credential or approved OAuth connection |
 | Dataverse | Pending | Environment, application identity and table permissions |

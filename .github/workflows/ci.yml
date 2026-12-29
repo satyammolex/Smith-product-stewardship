@@ -4,14 +4,21 @@ on:
   push:
   pull_request:
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -19,4 +26,5 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: python -m pip install -r backend/requirements.txt
       - run: pytest -q backend/tests
-      - run: cd frontend && npm ci && npm run build
+      - run: DATABASE_PATH=/tmp/stewardship-ci.db python backend/reset_database.py --confirm
+      - run: cd frontend && npm ci && npm run lint && npm run build

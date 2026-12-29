@@ -1,8 +1,9 @@
+import os
 from typing import Optional
 
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from .repository import (
     approve_tracker_preview,
     complete_task,
@@ -27,6 +28,11 @@ from .graph import get_document_provider
 from .salesforce import get_salesforce_provider
 from .dataverse import get_dataverse_provider
 from .power_automate import get_flow_provider
+from .security import (
+    RateLimitMiddleware,
+    RequestSizeMiddleware,
+    SecurityHeadersMiddleware,
+)
 
 initialize()
 
@@ -34,14 +40,30 @@ app = FastAPI(
     title="Stewardship One API",
     version="0.1.0",
     description="Synthetic Product Stewardship workflow API",
+    docs_url=None if os.getenv("APP_ENV", "local").strip().lower() == "production" else "/docs",
+    redoc_url=None if os.getenv("APP_ENV", "local").strip().lower() == "production" else "/redoc",
+    openapi_url=None if os.getenv("APP_ENV", "local").strip().lower() == "production" else "/openapi.json",
+)
+configured_origins = os.getenv("CORS_ALLOWED_ORIGINS", "").strip()
+allowed_origins = [
+    origin.strip()
+    for origin in configured_origins.split(",")
+    if origin.strip()
+] if configured_origins else (
+    ["http://localhost:5173", "http://127.0.0.1:5173"]
+    if os.getenv("APP_ENV", "local").strip().lower() != "production"
+    else []
 )
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=allowed_origins,
     allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
 )
+app.add_middleware(SecurityHeadersMiddleware)
+app.add_middleware(RequestSizeMiddleware)
+app.add_middleware(RateLimitMiddleware)
 
 
 class CaseSummary(BaseModel):
@@ -84,8 +106,8 @@ class TaskCompletion(BaseModel):
 
 class FlowTrigger(BaseModel):
     case_number: str
-    action: str
-    idempotency_key: str | None = None
+    action: str = Field(min_length=1, max_length=100)
+    idempotency_key: str | None = Field(default=None, max_length=200)
 
 
 @app.get("/api/v1/health")
@@ -168,7 +190,10 @@ def dashboard():
 
 
 @app.get("/api/v1/cases")
-def list_cases(search: Optional[str] = Query(default=None), status: Optional[str] = None):
+def list_cases(
+    search: Optional[str] = Query(default=None, max_length=200),
+    status: Optional[str] = Query(default=None, max_length=50),
+):
     result = repository_cases(search=search, status=status)
     return {"items": result, "total": len(result)}
 
@@ -344,7 +369,7 @@ def tracker_approve(
 
 
 @app.get("/api/v1/search")
-def search(q: str):
+def search(q: str = Query(max_length=200)):
     q = q.lower()
     results = []
     for case in repository_cases():

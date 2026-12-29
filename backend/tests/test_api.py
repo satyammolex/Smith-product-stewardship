@@ -14,6 +14,13 @@ def test_health_is_demo_only():
     assert response.json()["mode"] == "local"
 
 
+def test_health_reports_configured_environment(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "production")
+    response = client.get("/api/v1/health")
+    assert response.status_code == 200
+    assert response.json()["mode"] == "production"
+
+
 def test_local_auth_identity_is_available():
     response = client.get("/api/v1/auth/me")
     assert response.status_code == 200

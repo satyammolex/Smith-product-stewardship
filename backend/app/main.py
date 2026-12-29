@@ -129,7 +129,8 @@ class FlowTrigger(BaseModel):
 def health():
     import os
     database = "PostgreSQL" if os.getenv("DATABASE_URL", "").strip() else "local SQLite"
-    return {"status": "ok", "mode": "local", "database": database, "live_integrations": "pending"}
+    mode = os.getenv("APP_ENV", "local").strip().lower()
+    return {"status": "ok", "mode": mode, "database": database, "live_integrations": "pending"}
 
 
 @app.get("/api/v1/auth/me", tags=["system"])

@@ -31,6 +31,14 @@ Reset all local data to the fully synthetic seed state:
 .venv/bin/python backend/reset_database.py --confirm
 ```
 
+Import a Master List CSV into the configured SQLite or PostgreSQL database:
+
+```bash
+.venv/bin/python backend/import_master_list.py --source /path/to/master-list.csv --confirm
+```
+
+For PostgreSQL, set `DATABASE_URL` before running the import. The command replaces application data with the CSV contents and creates a SQLite backup of the local database before import. PostgreSQL should be backed up with `scripts/pg-backup.sh` first.
+
 ### Docker Compose
 
 ```bash

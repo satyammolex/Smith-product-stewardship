@@ -7,7 +7,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-from app.repository import DB_PATH, initialize
+from app.repository import DB_PATH, DATABASE_URL, connect, initialize
 
 
 REGULATION_COLUMNS = {
@@ -51,6 +51,98 @@ def load_source_rows(source):
         return reader.fieldnames, list(reader)
 
 
+def _text(row, field):
+    return (row.get(field) or "").strip()
+
+
+def clear_imported_data(db):
+    if DATABASE_URL:
+        db.execute("DELETE FROM tracker_change_items")
+        db.execute("DELETE FROM tracker_change_sets")
+        db.execute("DELETE FROM coc_certificates")
+        db.execute("DELETE FROM supplier_followups")
+        db.execute("DELETE FROM supplier_requests")
+        db.execute("DELETE FROM notifications")
+        db.execute("DELETE FROM tasks")
+        db.execute("DELETE FROM audit_events")
+        db.execute("DELETE FROM assessments")
+        db.execute("DELETE FROM bom_items")
+        db.execute("DELETE FROM suppliers")
+        db.execute("DELETE FROM cases")
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS master_list_rows "
+            "(id BIGSERIAL PRIMARY KEY, source_row_id TEXT, case_number TEXT, source_json TEXT NOT NULL)"
+        )
+        db.execute("DELETE FROM master_list_rows")
+        return
+
+    db.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS cases (
+            case_number TEXT PRIMARY KEY,
+            customer TEXT NOT NULL,
+            business_unit TEXT NOT NULL,
+            owner TEXT NOT NULL,
+            stage TEXT NOT NULL,
+            status TEXT NOT NULL,
+            requested_regulations TEXT NOT NULL,
+            finished_goods TEXT NOT NULL,
+            opened_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS bom_items (
+            id INTEGER PRIMARY KEY,
+            case_number TEXT NOT NULL,
+            part TEXT NOT NULL,
+            revision TEXT,
+            description TEXT,
+            level INTEGER,
+            quantity INTEGER,
+            supplier TEXT,
+            status TEXT
+        );
+        CREATE TABLE IF NOT EXISTS assessments (
+            id INTEGER PRIMARY KEY,
+            case_number TEXT NOT NULL,
+            part TEXT NOT NULL,
+            regulation TEXT NOT NULL,
+            status TEXT NOT NULL,
+            coverage TEXT NOT NULL,
+            review TEXT NOT NULL,
+            UNIQUE(case_number, part, regulation)
+        );
+        """
+    )
+    table_names = [
+        "tracker_change_items",
+        "tracker_change_sets",
+        "coc_certificates",
+        "supplier_followups",
+        "supplier_requests",
+        "notifications",
+        "tasks",
+        "audit_events",
+        "assessments",
+        "bom_items",
+        "suppliers",
+        "cases",
+    ]
+    existing = {
+        row[0]
+        for row in db.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table'"
+        ).fetchall()
+    }
+    for table in table_names:
+        if table in existing:
+            db.execute(f"DELETE FROM {table}")
+    db.execute("DROP TABLE IF EXISTS master_list_rows")
+    db.execute(
+        "CREATE TABLE master_list_rows "
+        "(id INTEGER PRIMARY KEY, source_row_id TEXT, case_number TEXT, source_json TEXT NOT NULL)"
+    )
+
+
 def import_csv(source: Path, database: Path):
     fieldnames, rows = load_source_rows(source)
     segment = {}
@@ -58,7 +150,7 @@ def import_csv(source: Path, database: Path):
 
     for row in rows:
         for field in ("Case Number", "BU", "Case Status", "Case Owner", "Case Open Date", "Case Closed Date"):
-            value = (row.get(field) or "").strip()
+            value = _text(row, field)
             if value:
                 segment[field] = value
             elif field in segment:
@@ -67,6 +159,9 @@ def import_csv(source: Path, database: Path):
         if not row.get("Case Number"):
             continue
         filled_rows.append(row)
+
+    if not filled_rows:
+        raise ValueError("Source CSV contains no usable case rows")
 
     database.parent.mkdir(parents=True, exist_ok=True)
     initialize()
@@ -77,13 +172,13 @@ def import_csv(source: Path, database: Path):
     regulation_requests = {}
 
     for row in filled_rows:
-        case_number = row["Case Number"].strip()
-        bu = row["BU"].strip() or "Unknown"
-        status = row["Case Status"].strip() or "Unknown"
-        owner = row["Case Owner"].strip() or "Unassigned"
-        opened = parse_date(row["Case Open Date"])
-        closed = parse_date(row["Case Closed Date"])
-        part_number = row["Part Number"].strip()
+        case_number = _text(row, "Case Number")
+        bu = _text(row, "BU") or "Unknown"
+        status = _text(row, "Case Status") or "Unknown"
+        owner = _text(row, "Case Owner") or "Unassigned"
+        opened = parse_date(_text(row, "Case Open Date"))
+        closed = parse_date(_text(row, "Case Closed Date"))
+        part_number = _text(row, "Part Number")
 
         if case_number not in case_rows:
             case_rows[case_number] = {
@@ -98,26 +193,26 @@ def import_csv(source: Path, database: Path):
             }
 
         case = case_rows[case_number]
-        if row["Part Type"].strip().lower() in {"finished good", "finished goods"} and part_number:
+        if _text(row, "Part Type").lower() in {"finished good", "finished goods"} and part_number:
             if part_number not in case["finished_goods"]:
                 case["finished_goods"].append(part_number)
 
-        part_type = row["Part Type"].strip()
+        part_type = _text(row, "Part Type")
         level = 1 if part_type.lower() == "finished good" else 2 if part_type.lower() == "sub assembly" else 3
         if part_number:
             bom_rows.append(
                 (
                     case_number,
                     part_number,
-                    row["Description"].strip(),
+                    _text(row, "Description"),
                     level,
-                    row["Supplier Name"].strip(),
-                    row["Part Status"].strip(),
+                    _text(row, "Supplier Name"),
+                    _text(row, "Part Status"),
                 )
             )
 
         for regulation, status_column in REGULATION_COLUMNS.items():
-            raw_status = row.get(status_column, "").strip()
+            raw_status = _text(row, status_column)
             if not raw_status:
                 continue
             regulation_requests.setdefault(case_number, set()).add(regulation)
@@ -145,31 +240,15 @@ def import_csv(source: Path, database: Path):
                 )
             )
 
-    with sqlite3.connect(database) as db:
-        db.execute("PRAGMA foreign_keys = ON")
-        db.executescript(
-            """
-            DELETE FROM tracker_change_items;
-            DELETE FROM tracker_change_sets;
-            DELETE FROM coc_certificates;
-            DELETE FROM supplier_followups;
-            DELETE FROM supplier_requests;
-            DELETE FROM notifications;
-            DELETE FROM tasks;
-            DELETE FROM audit_events;
-            DELETE FROM assessments;
-            DELETE FROM bom_items;
-            DELETE FROM suppliers;
-            DELETE FROM cases;
-            DROP TABLE IF EXISTS master_list_rows;
-            CREATE TABLE master_list_rows (
-                id INTEGER PRIMARY KEY,
-                source_row_id TEXT,
-                case_number TEXT,
-                source_json TEXT NOT NULL
-            );
-            """
-        )
+    if DATABASE_URL:
+        db_context = connect()
+    else:
+        db_context = sqlite3.connect(database)
+
+    with db_context as db:
+        if not DATABASE_URL:
+            db.execute("PRAGMA foreign_keys = ON")
+        clear_imported_data(db)
 
         for case_number, case in case_rows.items():
             regulations = sorted(regulation_requests.get(case_number, set()))
@@ -204,12 +283,21 @@ def import_csv(source: Path, database: Path):
             if key in seen_assessments:
                 continue
             seen_assessments.add(key)
-            db.execute(
-                "INSERT OR IGNORE INTO assessments("
-                "case_number, part, regulation, status, coverage, review"
-                ") VALUES (?, ?, ?, ?, ?, ?)",
-                assessment,
-            )
+            if DATABASE_URL:
+                db.execute(
+                    "INSERT INTO assessments("
+                    "case_number, part, regulation, status, coverage, review"
+                    ") VALUES (?, ?, ?, ?, ?, ?) "
+                    "ON CONFLICT(case_number, part, regulation) DO NOTHING",
+                    assessment,
+                )
+            else:
+                db.execute(
+                    "INSERT OR IGNORE INTO assessments("
+                    "case_number, part, regulation, status, coverage, review"
+                    ") VALUES (?, ?, ?, ?, ?, ?)",
+                    assessment,
+                )
 
         db.executemany(
             "INSERT INTO master_list_rows(source_row_id, case_number, source_json) VALUES (?, ?, ?)",
@@ -251,7 +339,7 @@ def main():
             raise SystemExit("Import cancelled.")
 
     backup = None
-    if database.exists():
+    if not DATABASE_URL and database.exists():
         timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
         backup = database.with_name(f"{database.name}.backup-{timestamp}")
         shutil.copy2(database, backup)

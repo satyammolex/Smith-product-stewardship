@@ -20,6 +20,7 @@ Required:
 
 - `POSTGRES_PASSWORD`
 - `DATABASE_URL` for an externally managed PostgreSQL database
+- `ENTRA_REQUIRED_ROLE` when `AUTH_MODE=entra`
 
 Optional:
 
@@ -32,6 +33,8 @@ Optional:
 The backend applies the Alembic schema migration during initialization. PostgreSQL 16 is provided locally through Docker Compose. The frontend exposes HTTP headers for frame, MIME, and referrer protection and proxies `/api/` to the backend.
 
 TLS should terminate at a reverse proxy or platform ingress. The application container sets forwarded-header handling for trusted proxy deployments.
+
+Production Docker deployments default to Entra authentication. `AUTH_MODE=local` is rejected when `APP_ENV=production`, and Entra startup requires tenant ID, client ID, and an application role. PostgreSQL is bound to host loopback for local Compose access rather than all network interfaces.
 
 ## Security controls
 

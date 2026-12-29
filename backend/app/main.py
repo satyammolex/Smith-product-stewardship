@@ -33,8 +33,10 @@ from .security import (
     RequestSizeMiddleware,
     SecurityHeadersMiddleware,
 )
+from .auth import validate_auth_configuration
 
 initialize()
+validate_auth_configuration()
 
 app = FastAPI(
     title="Stewardship One API",

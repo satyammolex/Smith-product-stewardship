@@ -16,6 +16,29 @@ def auth_mode() -> str:
     return os.getenv("AUTH_MODE", "local").strip().lower()
 
 
+def validate_auth_configuration() -> None:
+    mode = auth_mode()
+    environment = os.getenv("APP_ENV", "local").strip().lower()
+
+    if environment == "production" and mode == "local":
+        raise RuntimeError("AUTH_MODE=local is prohibited in production")
+
+    if mode == "entra":
+        missing = [
+            name
+            for name, value in (
+                ("ENTRA_TENANT_ID", os.getenv("ENTRA_TENANT_ID", "").strip()),
+                ("ENTRA_CLIENT_ID", os.getenv("ENTRA_CLIENT_ID", "").strip()),
+                ("ENTRA_REQUIRED_ROLE", os.getenv("ENTRA_REQUIRED_ROLE", "").strip()),
+            )
+            if not value
+        ]
+        if missing:
+            raise RuntimeError(
+                "Missing Microsoft Entra configuration: " + ", ".join(missing)
+            )
+
+
 def _get_jwks(jwks_uri: str) -> dict:
     now = time.monotonic()
     if _jwks_cache["value"] and now < _jwks_cache["expires_at"]:
@@ -36,7 +59,12 @@ def _get_jwks(jwks_uri: str) -> dict:
 def require_authenticated(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
 ):
-    if auth_mode() == "local":
+    mode = auth_mode()
+    environment = os.getenv("APP_ENV", "local").strip().lower()
+    if environment == "production" and mode == "local":
+        raise HTTPException(status_code=503, detail="Production authentication is not configured")
+
+    if mode == "local":
         return {
             "subject": "local-demo",
             "name": None,
@@ -46,7 +74,8 @@ def require_authenticated(
     tenant_id = os.getenv("ENTRA_TENANT_ID", "").strip()
     client_id = os.getenv("ENTRA_CLIENT_ID", "").strip()
     jwks_uri = os.getenv("ENTRA_JWKS_URI", "").strip()
-    if not tenant_id or not client_id:
+    required_role = os.getenv("ENTRA_REQUIRED_ROLE", "").strip()
+    if not tenant_id or not client_id or not required_role:
         raise HTTPException(status_code=503, detail="Microsoft Entra ID is not configured")
 
     if not credentials:
@@ -82,8 +111,7 @@ def require_authenticated(
     elif not isinstance(roles, list):
         roles = []
 
-    required_role = os.getenv("ENTRA_REQUIRED_ROLE", "").strip()
-    if required_role and required_role not in roles:
+    if required_role not in roles:
         raise HTTPException(status_code=403, detail="Required application role is missing")
 
     return {

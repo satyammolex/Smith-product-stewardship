@@ -3,7 +3,7 @@
 | Integration | Demo status | Production prerequisite |
 |---|---|---|
 | Microsoft Entra ID | Backend foundation ready | App registration, redirect URIs, scopes, RBAC mapping and frontend sign-in |
-| SharePoint/Graph | Pending | Least-privilege app registration and approved document libraries |
+| SharePoint/Graph | Read-only adapter ready | Least-privilege app registration, `Files.Read.All` consent and approved document libraries |
 | Salesforce | Pending | Named credential or approved OAuth connection |
 | Dataverse | Pending | Environment, application identity and table permissions |
 | Power Automate | Pending | Approved flows and service account |

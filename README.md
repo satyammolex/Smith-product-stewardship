@@ -70,4 +70,16 @@ The demo uses `AUTH_MODE=local` and does not require a token. For Entra validati
 
 Protected mutation endpoints require a valid bearer access token. The API identity is exposed through `GET /api/v1/auth/me`.
 
+## Microsoft Graph / SharePoint
+
+The demo uses `GRAPH_MODE=local` and exposes synthetic documents through `GET /api/v1/sharepoint/documents`. For read-only Graph access, set:
+
+- `GRAPH_MODE=graph`
+- `GRAPH_TENANT_ID`
+- `GRAPH_CLIENT_ID`
+- `GRAPH_CLIENT_SECRET`
+- `GRAPH_DRIVE_ID`
+
+Register a daemon application with the Microsoft Graph `Files.Read.All` application permission and grant tenant administrator consent. The adapter is read-only and requires the target SharePoint document library drive ID.
+
 See [architecture](docs/ARCHITECTURE.md) and [integration readiness](docs/INTEGRATION_READINESS.md).

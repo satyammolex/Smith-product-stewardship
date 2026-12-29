@@ -22,6 +22,7 @@ from .repository import (
     update_assessment,
 )
 from .auth import require_authenticated
+from .graph import get_document_provider
 
 initialize()
 
@@ -85,6 +86,12 @@ def health():
 @app.get("/api/v1/auth/me")
 def auth_me(identity: dict = Depends(require_authenticated)):
     return identity
+
+
+@app.get("/api/v1/sharepoint/documents")
+def sharepoint_documents(identity: dict = Depends(require_authenticated)):
+    items = get_document_provider().list_documents()
+    return {"items": items, "total": len(items)}
 
 
 @app.get("/api/v1/dashboard")

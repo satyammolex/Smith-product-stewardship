@@ -23,6 +23,7 @@ from .repository import (
 )
 from .auth import require_authenticated
 from .graph import get_document_provider
+from .salesforce import get_salesforce_provider
 
 initialize()
 
@@ -91,6 +92,12 @@ def auth_me(identity: dict = Depends(require_authenticated)):
 @app.get("/api/v1/sharepoint/documents")
 def sharepoint_documents(identity: dict = Depends(require_authenticated)):
     items = get_document_provider().list_documents()
+    return {"items": items, "total": len(items)}
+
+
+@app.get("/api/v1/salesforce/cases")
+def salesforce_cases(identity: dict = Depends(require_authenticated)):
+    items = get_salesforce_provider().list_cases()
     return {"items": items, "total": len(items)}
 
 

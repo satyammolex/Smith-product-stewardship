@@ -82,4 +82,15 @@ The demo uses `GRAPH_MODE=local` and exposes synthetic documents through `GET /a
 
 Register a daemon application with the Microsoft Graph `Files.Read.All` application permission and grant tenant administrator consent. The adapter is read-only and requires the target SharePoint document library drive ID.
 
+## Salesforce
+
+The demo uses `SALESFORCE_MODE=local` and exposes synthetic cases through `GET /api/v1/salesforce/cases`. For read-only Salesforce access, set:
+
+- `SALESFORCE_MODE=salesforce`
+- `SALESFORCE_INSTANCE_URL`
+- `SALESFORCE_CLIENT_ID`
+- `SALESFORCE_CLIENT_SECRET`
+
+Use an approved OAuth client-credentials connected app. The adapter is read-only and queries a maximum of 100 open Salesforce case records through the REST API.
+
 See [architecture](docs/ARCHITECTURE.md) and [integration readiness](docs/INTEGRATION_READINESS.md).

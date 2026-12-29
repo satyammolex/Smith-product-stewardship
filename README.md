@@ -131,3 +131,5 @@ See [deployment configuration](docs/DEPLOYMENT.md) for environment and container
 See [architecture](docs/ARCHITECTURE.md) and [integration readiness](docs/INTEGRATION_READINESS.md).
 
 See [API documentation](docs/API.md) and the [OpenAPI 3 contract](docs/openapi.json).
+
+Before a production launch, follow the [production release checklist](docs/RELEASE_CHECKLIST.md).

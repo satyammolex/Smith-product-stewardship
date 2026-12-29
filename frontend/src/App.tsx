@@ -71,29 +71,66 @@ type Declaration = {
 }
 
 const useStyles = makeStyles({
-  root: { height: '100vh', display: 'grid', gridTemplateColumns: '220px 1fr', backgroundColor: '#f5f6f8', color: '#242424' },
-  nav: { backgroundColor: '#123a5a', color: 'white', padding: '18px 12px', display: 'flex', flexDirection: 'column', gap: '5px' },
+  skipLink: {
+    position: 'fixed',
+    left: '12px',
+    top: '-100px',
+    zIndex: 1000,
+    backgroundColor: 'white',
+    color: '#123a5a',
+    padding: '10px 14px',
+    borderRadius: '6px',
+    fontWeight: '700',
+    ':focus': { top: '12px' },
+  },
+  root: {
+    height: '100vh',
+    display: 'grid',
+    gridTemplateColumns: '220px 1fr',
+    backgroundColor: '#f5f6f8',
+    color: '#242424',
+    '@media (max-width: 768px)': {
+      gridTemplateColumns: '1fr',
+      gridTemplateRows: 'auto minmax(0, 1fr)',
+      height: '100svh',
+    },
+  },
+  nav: {
+    backgroundColor: '#123a5a',
+    color: 'white',
+    padding: '18px 12px',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '5px',
+    '@media (max-width: 768px)': {
+      flexDirection: 'row',
+      alignItems: 'center',
+      overflowX: 'auto',
+      padding: '8px',
+    },
+  },
   brand: { display: 'flex', alignItems: 'center', gap: '10px', padding: '6px 8px 22px', fontWeight: '700', fontSize: '18px' },
-  brandText: {},
+  brandText: { '@media (max-width: 768px)': { display: 'none' } },
   navLabel: {},
   navButton: { justifyContent: 'flex-start', color: 'white', ...shorthands.borderRadius('6px'), height: '38px' },
   activeNav: { backgroundColor: '#1d547c' },
   shell: { minWidth: 0, display: 'flex', flexDirection: 'column' },
-  topbar: { height: '64px', backgroundColor: 'white', display: 'flex', alignItems: 'center', padding: '0 24px', ...shorthands.borderBottom('1px', 'solid', '#e1e1e1') },
-  search: { width: 'min(480px, 50vw)' },
+  topbar: { height: '64px', backgroundColor: 'white', display: 'flex', alignItems: 'center', padding: '0 24px', ...shorthands.borderBottom('1px', 'solid', '#e1e1e1'), '@media (max-width: 560px)': { height: 'auto', minHeight: '64px', padding: '8px 12px', gap: '8px' } },
+  search: { width: 'min(480px, 50vw)', '@media (max-width: 560px)': { width: 'calc(100vw - 140px)' } },
   topActions: { marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '12px' },
-  content: { padding: '24px', overflowY: 'auto' },
-  titleRow: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '18px' },
+  content: { padding: '24px', overflowY: 'auto', overflowX: 'auto', '@media (max-width: 768px)': { padding: '16px' } },
+  titleRow: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '18px', '@media (max-width: 560px)': { alignItems: 'flex-start', gap: '12px', flexWrap: 'wrap' } },
   title: { fontSize: '26px', fontWeight: '700' },
-  metrics: { display: 'grid', gridTemplateColumns: 'repeat(4, minmax(150px, 1fr))', gap: '14px', marginBottom: '18px' },
+  metrics: { display: 'grid', gridTemplateColumns: 'repeat(4, minmax(150px, 1fr))', gap: '14px', marginBottom: '18px', '@media (max-width: 1024px)': { gridTemplateColumns: 'repeat(2, minmax(150px, 1fr))' }, '@media (max-width: 560px)': { gridTemplateColumns: '1fr' } },
   metric: { minHeight: '92px' },
   metricValue: { fontSize: '28px', fontWeight: '700', color: '#123a5a' },
-  grid: { display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '14px', marginBottom: '18px' },
+  grid: { display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '14px', marginBottom: '18px', '@media (max-width: 1024px)': { gridTemplateColumns: '1fr' } },
   chartGrid: { display: 'grid', gridTemplateColumns: '220px 1fr', alignItems: 'center', gap: '24px', minHeight: '180px' },
   chartLegend: { display: 'flex', flexDirection: 'column', gap: '10px' },
   chartLegendRow: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px' },
   chartDot: { width: '10px', height: '10px', borderRadius: '50%', display: 'inline-block', marginRight: '8px' },
-  table: { width: '100%', borderCollapse: 'collapse' },
+  table: { width: '100%', minWidth: '620px', borderCollapse: 'collapse' },
+  tableScroll: { width: '100%', overflowX: 'auto' },
   th: { textAlign: 'left', fontSize: '12px', color: '#616161', padding: '10px', ...shorthands.borderBottom('1px', 'solid', '#e1e1e1') },
   td: { padding: '12px 10px', fontSize: '13px', ...shorthands.borderBottom('1px', 'solid', '#f0f0f0') },
   badge: { display: 'inline-block', padding: '3px 8px', borderRadius: '10px', backgroundColor: '#e6f1fb', color: '#0f5a94', fontWeight: '600', fontSize: '11px' },
@@ -127,6 +164,7 @@ function StewardshipApp() {
   const [flowResult, setFlowResult] = useState<{ status: string; source: string; flow_run_id: string | null } | null>(null)
 
   useEffect(() => {
+    document.title = 'Stewardship One'
     fetch('/api/v1/cases')
       .then((r) => r.json())
       .then((d) => setCases(d.items))
@@ -215,7 +253,8 @@ function StewardshipApp() {
 
   return (
     <div className={s.root}>
-      <aside className={s.nav}>
+      <a className={s.skipLink} href="#main-content">Skip to main content</a>
+      <nav className={s.nav} aria-label="Primary navigation">
         <div className={s.brand}><AccessibilityCheckmark24Regular /><span className={s.brandText}>Stewardship One</span></div>
         {navItems.map(([Icon, label, path]) => (
           <NavLink key={label} to={path} style={{ textDecoration: 'none' }}>
@@ -226,11 +265,12 @@ function StewardshipApp() {
             )}
           </NavLink>
         ))}
-      </aside>
+      </nav>
       <div className={s.shell}>
         <header className={s.topbar}>
           <Input
             className={s.search}
+            aria-label="Search stewardship data"
             contentBefore={<Search24Regular />}
             placeholder="Search case, FG, part or supplier"
             value={search}
@@ -246,17 +286,17 @@ function StewardshipApp() {
             }}
           />
           <div className={s.topActions}>
-            <Toolbar><ToolbarButton aria-label="Export" icon={<ArrowDownload24Regular />} /></Toolbar>
+            <Toolbar><ToolbarButton aria-label="Export" icon={<ArrowDownload24Regular />} disabled /></Toolbar>
             <Avatar name="Alex Morgan" size={32} />
           </div>
         </header>
-        <main className={s.content}>
+        <main className={s.content} id="main-content" tabIndex={-1} aria-busy={loading}>
           <div className={s.titleRow}>
             <div>
               <Text className={s.title}>{location.pathname === '/dashboard' ? 'Compliance Dashboard' : location.pathname.slice(1).replace(/(^|\/)([a-z])/g, (_match, _prefix, c: string) => c.toUpperCase())}</Text>
               <Body1>Product Stewardship workspace · Fully synthetic data</Body1>
             </div>
-            <Button appearance="primary" icon={<Add24Regular />}>New case</Button>
+            <Button appearance="primary" icon={<Add24Regular />} disabled>New case</Button>
           </div>
 
           {searchResults.length > 0 && (
@@ -559,7 +599,7 @@ function StewardshipApp() {
                 {integrationError && (
                   <Card>
                     <CardHeader header={<Text weight="semibold">Integration status</Text>} />
-                    <Text size={200}>{integrationError}</Text>
+                    <Text size={200} role="alert">{integrationError}</Text>
                   </Card>
                 )}
                 <Card>
@@ -615,7 +655,7 @@ function StewardshipApp() {
                     action={<Button size="small" onClick={triggerPowerAutomate}>Trigger demo flow</Button>}
                   />
                   {flowResult ? (
-                    <Text size={200}>
+                    <Text size={200} role="status" aria-live="polite">
                       {flowResult.status} · {flowResult.source}
                       {flowResult.flow_run_id ? ` · ${flowResult.flow_run_id}` : ''}
                     </Text>

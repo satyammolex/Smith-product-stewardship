@@ -18,6 +18,7 @@ from .repository import (
     list_tasks,
     list_notifications,
     mark_notification_read,
+    record_flow_trigger,
     record_supplier_followup,
     update_assessment,
 )
@@ -25,6 +26,7 @@ from .auth import require_authenticated
 from .graph import get_document_provider
 from .salesforce import get_salesforce_provider
 from .dataverse import get_dataverse_provider
+from .power_automate import get_flow_provider
 
 initialize()
 
@@ -80,6 +82,12 @@ class TaskCompletion(BaseModel):
     actor: str
 
 
+class FlowTrigger(BaseModel):
+    case_number: str
+    action: str
+    idempotency_key: str | None = None
+
+
 @app.get("/api/v1/health")
 def health():
     return {"status": "ok", "mode": "local", "database": "local SQLite", "live_integrations": "pending"}
@@ -106,6 +114,36 @@ def salesforce_cases(identity: dict = Depends(require_authenticated)):
 def dataverse_cases(identity: dict = Depends(require_authenticated)):
     items = get_dataverse_provider().list_cases()
     return {"items": items, "total": len(items)}
+
+
+@app.post("/api/v1/power-automate/trigger")
+def power_automate_trigger(
+    trigger: FlowTrigger,
+    identity: dict = Depends(require_authenticated),
+):
+    if not trigger.case_number.strip():
+        raise HTTPException(status_code=422, detail="Case number is required")
+    if not trigger.action.strip():
+        raise HTTPException(status_code=422, detail="Flow action is required")
+    if not repository_case(trigger.case_number):
+        raise HTTPException(status_code=404, detail="Case not found")
+
+    actor = identity["name"] or "Local Demo User"
+    payload = {
+        "caseNumber": trigger.case_number,
+        "action": trigger.action,
+        "requestedBy": actor,
+        "idempotencyKey": trigger.idempotency_key,
+    }
+    result = get_flow_provider().trigger(payload)
+    record_flow_trigger(
+        trigger.case_number,
+        actor,
+        trigger.action,
+        result["flow_run_id"] or "pending",
+        result["source"],
+    )
+    return result
 
 
 @app.get("/api/v1/dashboard")

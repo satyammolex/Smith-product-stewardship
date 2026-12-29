@@ -44,6 +44,21 @@ def test_dataverse_cases_are_available_in_local_mode():
     assert all(item["source"] == "local" for item in body["items"])
 
 
+def test_power_automate_trigger_is_available_in_local_mode():
+    response = client.post(
+        "/api/v1/power-automate/trigger",
+        json={
+            "case_number": "20961",
+            "action": "supplier-followup",
+            "idempotency_key": "SYN-TEST-001",
+        },
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "accepted"
+    assert body["source"] == "local"
+
+
 def test_preserves_leading_zero_case_number():
     response = client.get("/api/v1/cases/000245")
     assert response.status_code == 200

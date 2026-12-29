@@ -106,4 +106,13 @@ The demo uses `DATAVERSE_MODE=local` and exposes synthetic cases through `GET /a
 
 Register an Entra application, grant it Dataverse environment permissions, and configure the application user. The adapter is read-only and queries a maximum of 100 table rows.
 
+## Power Automate
+
+The demo uses `POWER_AUTOMATE_MODE=local` and accepts approved-flow trigger requests through `POST /api/v1/power-automate/trigger`. For live flows, set:
+
+- `POWER_AUTOMATE_MODE=power-automate`
+- `POWER_AUTOMATE_TRIGGER_URL`
+
+Trigger URLs must use HTTPS. Requests include an optional `idempotency_key`, which is sent as the `Idempotency-Key` header. Trigger attempts are recorded in the local audit event table.
+
 See [architecture](docs/ARCHITECTURE.md) and [integration readiness](docs/INTEGRATION_READINESS.md).

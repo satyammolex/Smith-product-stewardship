@@ -647,3 +647,16 @@ def mark_notification_read(notification_id):
             (notification_id,),
         )
     return cursor.rowcount > 0
+
+
+def record_flow_trigger(case_number, actor, action, flow_run_id, source):
+    with connect() as db:
+        db.execute(
+            "INSERT INTO audit_events(case_number, action, actor, detail) "
+            "VALUES (?, 'power_automate_trigger', ?, ?)",
+            (
+                case_number,
+                actor,
+                f"{action}: {flow_run_id} ({source})",
+            ),
+        )

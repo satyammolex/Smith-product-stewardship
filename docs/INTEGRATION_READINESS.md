@@ -6,7 +6,7 @@
 | SharePoint/Graph | Read-only adapter ready | Least-privilege app registration, `Files.Read.All` consent and approved document libraries |
 | Salesforce | Read-only adapter ready | Named credential or approved OAuth connected app |
 | Dataverse | Read-only adapter ready | Environment, application identity and table permissions |
-| Power Automate | Pending | Approved flows and service account |
+| Power Automate | HTTP trigger adapter ready | Approved flows, HTTPS trigger, service account and idempotency policy |
 | Local documents | Ready | Synthetic demo documents only |
 
 Live integration writes are disabled in the prototype. An authorized connection must support ETag/optimistic concurrency, retry, audit, backup and exact readback.

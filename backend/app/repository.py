@@ -15,6 +15,8 @@ def connect():
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(DB_PATH)
     connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA foreign_keys = ON")
+    connection.execute("PRAGMA busy_timeout = 5000")
     return connection
 
 
@@ -22,6 +24,10 @@ def initialize():
     with connect() as db:
         db.executescript(
             """
+            CREATE TABLE IF NOT EXISTS schema_migrations (
+                version INTEGER PRIMARY KEY,
+                applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
             CREATE TABLE IF NOT EXISTS cases (
                 case_number TEXT PRIMARY KEY,
                 customer TEXT NOT NULL,
@@ -157,6 +163,29 @@ def initialize():
             );
             """
         )
+        migration_version = 1
+        applied = db.execute(
+            "SELECT 1 FROM schema_migrations WHERE version = ?",
+            (migration_version,),
+        ).fetchone()
+        if not applied:
+            db.executescript(
+                """
+                CREATE INDEX IF NOT EXISTS idx_cases_status ON cases(status);
+                CREATE INDEX IF NOT EXISTS idx_bom_items_case ON bom_items(case_number);
+                CREATE INDEX IF NOT EXISTS idx_assessments_case ON assessments(case_number);
+                CREATE INDEX IF NOT EXISTS idx_supplier_requests_case ON supplier_requests(case_number);
+                CREATE INDEX IF NOT EXISTS idx_supplier_requests_supplier ON supplier_requests(supplier_id);
+                CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
+                CREATE INDEX IF NOT EXISTS idx_tasks_assignee ON tasks(assignee);
+                CREATE INDEX IF NOT EXISTS idx_notifications_recipient ON notifications(recipient);
+                CREATE INDEX IF NOT EXISTS idx_notifications_read ON notifications(read_at);
+                """
+            )
+            db.execute(
+                "INSERT INTO schema_migrations(version) VALUES (?)",
+                (migration_version,),
+            )
         count = db.execute("SELECT COUNT(*) FROM cases").fetchone()[0]
         if count == 0:
             seed(db)

@@ -1,16 +1,17 @@
 services:
   postgres:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
-      POSTGRES_DB: stewardship
-      POSTGRES_USER: stewardship
-      POSTGRES_PASSWORD: stewardship
+      POSTGRES_DB: ${POSTGRES_DB:-stewardship}
+      POSTGRES_USER: ${POSTGRES_USER:-stewardship}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in a secure environment}
     ports:
       - "5432:5432"
     volumes:
       - stewardship-postgres:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U stewardship -d stewardship"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-stewardship} -d ${POSTGRES_DB:-stewardship}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -22,11 +23,26 @@ services:
     ports:
       - "8000:8000"
     environment:
-      DATABASE_URL: postgresql+psycopg://stewardship:stewardship@postgres:5432/stewardship
-      APP_ENV: local
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://${POSTGRES_USER:-stewardship}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-stewardship}}
+      APP_ENV: ${APP_ENV:-production}
+      AUTH_MODE: ${AUTH_MODE:-local}
+      ENTRA_TENANT_ID: ${ENTRA_TENANT_ID:-}
+      ENTRA_CLIENT_ID: ${ENTRA_CLIENT_ID:-}
+      ENTRA_JWKS_URI: ${ENTRA_JWKS_URI:-}
+      ENTRA_REQUIRED_ROLE: ${ENTRA_REQUIRED_ROLE:-}
+      GRAPH_MODE: ${GRAPH_MODE:-local}
+      SALESFORCE_MODE: ${SALESFORCE_MODE:-local}
+      DATAVERSE_MODE: ${DATAVERSE_MODE:-local}
+      POWER_AUTOMATE_MODE: ${POWER_AUTOMATE_MODE:-local}
+    restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
   frontend:
     build:
@@ -34,7 +50,14 @@ services:
     ports:
       - "5173:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
 volumes:
   stewardship-postgres:

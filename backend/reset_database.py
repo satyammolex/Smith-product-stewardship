@@ -11,8 +11,14 @@ def reset_database() -> Path:
         from alembic.config import Config
 
         project_root = Path(__file__).resolve().parents[1]
-        config = Config(str(project_root / "alembic.ini"))
-        config.set_main_option("script_location", str(project_root / "backend" / "alembic"))
+        alembic_ini = Path("/app/alembic.ini")
+        if not alembic_ini.exists():
+            alembic_ini = project_root / "alembic.ini"
+        config = Config(str(alembic_ini))
+        migration_dir = Path("/app/alembic")
+        if not migration_dir.exists():
+            migration_dir = project_root / "backend" / "alembic"
+        config.set_main_option("script_location", str(migration_dir))
         config.set_main_option("sqlalchemy.url", os.environ["DATABASE_URL"])
         command.downgrade(config, "base")
         command.upgrade(config, "head")

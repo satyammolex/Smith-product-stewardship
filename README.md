@@ -126,4 +126,6 @@ docker compose up --build
 
 Docker Compose provides a PostgreSQL 16 service and starts migrations through the application initialization path.
 
+See [deployment configuration](docs/DEPLOYMENT.md) for environment and container setup.
+
 See [architecture](docs/ARCHITECTURE.md) and [integration readiness](docs/INTEGRATION_READINESS.md).

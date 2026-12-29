@@ -2,12 +2,17 @@
   "components": {
     "schemas": {
       "CoCIssue": {
+        "additionalProperties": false,
         "properties": {
           "approval_identity": {
+            "maxLength": 200,
+            "minLength": 1,
             "title": "Approval Identity",
             "type": "string"
           },
           "approver": {
+            "maxLength": 200,
+            "minLength": 1,
             "title": "Approver",
             "type": "string"
           }
@@ -20,21 +25,33 @@
         "type": "object"
       },
       "EvidenceReview": {
+        "additionalProperties": false,
         "properties": {
           "decision": {
+            "enum": [
+              "Approved",
+              "Rejected",
+              "Pending Review"
+            ],
             "title": "Decision",
             "type": "string"
           },
           "part": {
+            "maxLength": 100,
+            "minLength": 1,
             "title": "Part",
             "type": "string"
           },
           "regulation": {
+            "maxLength": 100,
+            "minLength": 1,
             "title": "Regulation",
             "type": "string"
           },
           "reviewer": {
             "default": "Synthetic Reviewer",
+            "maxLength": 200,
+            "minLength": 1,
             "title": "Reviewer",
             "type": "string"
           }
@@ -48,6 +65,7 @@
         "type": "object"
       },
       "FlowTrigger": {
+        "additionalProperties": false,
         "properties": {
           "action": {
             "maxLength": 100,
@@ -56,6 +74,8 @@
             "type": "string"
           },
           "case_number": {
+            "maxLength": 50,
+            "minLength": 1,
             "title": "Case Number",
             "type": "string"
           },
@@ -93,12 +113,17 @@
         "type": "object"
       },
       "SupplierFollowup": {
+        "additionalProperties": false,
         "properties": {
           "actor": {
+            "maxLength": 200,
+            "minLength": 1,
             "title": "Actor",
             "type": "string"
           },
           "note": {
+            "maxLength": 2000,
+            "minLength": 1,
             "title": "Note",
             "type": "string"
           }
@@ -111,8 +136,11 @@
         "type": "object"
       },
       "TaskCompletion": {
+        "additionalProperties": false,
         "properties": {
           "actor": {
+            "maxLength": 200,
+            "minLength": 1,
             "title": "Actor",
             "type": "string"
           }
@@ -124,8 +152,11 @@
         "type": "object"
       },
       "TrackerApproval": {
+        "additionalProperties": false,
         "properties": {
           "approver": {
+            "maxLength": 200,
+            "minLength": 1,
             "title": "Approver",
             "type": "string"
           }
@@ -247,7 +278,11 @@
             "schema": {
               "anyOf": [
                 {
-                  "maxLength": 50,
+                  "enum": [
+                    "In Process",
+                    "Closed",
+                    "Open"
+                  ],
                   "type": "string"
                 },
                 {
@@ -290,6 +325,8 @@
             "name": "case_number",
             "required": true,
             "schema": {
+              "maxLength": 50,
+              "minLength": 1,
               "title": "Case Number",
               "type": "string"
             }
@@ -327,6 +364,8 @@
             "name": "case_number",
             "required": true,
             "schema": {
+              "maxLength": 50,
+              "minLength": 1,
               "title": "Case Number",
               "type": "string"
             }
@@ -364,6 +403,8 @@
             "name": "case_number",
             "required": true,
             "schema": {
+              "maxLength": 50,
+              "minLength": 1,
               "title": "Case Number",
               "type": "string"
             }
@@ -401,6 +442,8 @@
             "name": "case_number",
             "required": true,
             "schema": {
+              "maxLength": 50,
+              "minLength": 1,
               "title": "Case Number",
               "type": "string"
             }
@@ -438,6 +481,8 @@
             "name": "case_number",
             "required": true,
             "schema": {
+              "maxLength": 50,
+              "minLength": 1,
               "title": "Case Number",
               "type": "string"
             }
@@ -490,6 +535,8 @@
             "name": "case_number",
             "required": true,
             "schema": {
+              "maxLength": 50,
+              "minLength": 1,
               "title": "Case Number",
               "type": "string"
             }
@@ -527,6 +574,8 @@
             "name": "case_number",
             "required": true,
             "schema": {
+              "maxLength": 50,
+              "minLength": 1,
               "title": "Case Number",
               "type": "string"
             }
@@ -579,6 +628,8 @@
             "name": "case_number",
             "required": true,
             "schema": {
+              "maxLength": 50,
+              "minLength": 1,
               "title": "Case Number",
               "type": "string"
             }
@@ -616,6 +667,8 @@
             "name": "case_number",
             "required": true,
             "schema": {
+              "maxLength": 50,
+              "minLength": 1,
               "title": "Case Number",
               "type": "string"
             }
@@ -668,6 +721,8 @@
             "name": "case_number",
             "required": true,
             "schema": {
+              "maxLength": 50,
+              "minLength": 1,
               "title": "Case Number",
               "type": "string"
             }
@@ -824,6 +879,7 @@
             "name": "notification_id",
             "required": true,
             "schema": {
+              "exclusiveMinimum": 0,
               "title": "Notification Id",
               "type": "integer"
             }
@@ -935,6 +991,7 @@
             "required": true,
             "schema": {
               "maxLength": 200,
+              "minLength": 1,
               "title": "Q",
               "type": "string"
             }
@@ -996,6 +1053,7 @@
             "name": "request_id",
             "required": true,
             "schema": {
+              "exclusiveMinimum": 0,
               "title": "Request Id",
               "type": "integer"
             }
@@ -1108,6 +1166,7 @@
             "name": "task_id",
             "required": true,
             "schema": {
+              "exclusiveMinimum": 0,
               "title": "Task Id",
               "type": "integer"
             }

@@ -1,9 +1,9 @@
 import os
-from typing import Optional
+from typing import Literal, Optional
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Path, Query
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from .repository import (
     approve_tracker_preview,
     complete_task,
@@ -88,32 +88,39 @@ class CaseSummary(BaseModel):
 
 
 class EvidenceReview(BaseModel):
-    part: str
-    regulation: str
-    decision: str
-    reviewer: str = "Synthetic Reviewer"
+    model_config = ConfigDict(extra="forbid")
+
+    part: str = Field(min_length=1, max_length=100)
+    regulation: str = Field(min_length=1, max_length=100)
+    decision: Literal["Approved", "Rejected", "Pending Review"]
+    reviewer: str = Field(default="Synthetic Reviewer", min_length=1, max_length=200)
 
 
 class TrackerApproval(BaseModel):
-    approver: str
+    model_config = ConfigDict(extra="forbid")
+    approver: str = Field(min_length=1, max_length=200)
 
 
 class CoCIssue(BaseModel):
-    approver: str
-    approval_identity: str
+    model_config = ConfigDict(extra="forbid")
+    approver: str = Field(min_length=1, max_length=200)
+    approval_identity: str = Field(min_length=1, max_length=200)
 
 
 class SupplierFollowup(BaseModel):
-    actor: str
-    note: str
+    model_config = ConfigDict(extra="forbid")
+    actor: str = Field(min_length=1, max_length=200)
+    note: str = Field(min_length=1, max_length=2000)
 
 
 class TaskCompletion(BaseModel):
-    actor: str
+    model_config = ConfigDict(extra="forbid")
+    actor: str = Field(min_length=1, max_length=200)
 
 
 class FlowTrigger(BaseModel):
-    case_number: str
+    model_config = ConfigDict(extra="forbid")
+    case_number: str = Field(min_length=1, max_length=50)
     action: str = Field(min_length=1, max_length=100)
     idempotency_key: str | None = Field(default=None, max_length=200)
 
@@ -200,14 +207,14 @@ def dashboard():
 @app.get("/api/v1/cases")
 def list_cases(
     search: Optional[str] = Query(default=None, max_length=200),
-    status: Optional[str] = Query(default=None, max_length=50),
+    status: Optional[Literal["In Process", "Closed", "Open"]] = Query(default=None),
 ):
     result = repository_cases(search=search, status=status)
     return {"items": result, "total": len(result)}
 
 
 @app.get("/api/v1/cases/{case_number}")
-def get_case(case_number: str):
+def get_case(case_number: str = Path(min_length=1, max_length=50)):
     case = repository_case(case_number)
     if not case:
         raise HTTPException(status_code=404, detail="Case not found")
@@ -215,7 +222,7 @@ def get_case(case_number: str):
 
 
 @app.get("/api/v1/cases/{case_number}/bom")
-def get_bom(case_number: str):
+def get_bom(case_number: str = Path(min_length=1, max_length=50)):
     if not repository_case(case_number):
         raise HTTPException(status_code=404, detail="BOM not found")
     rows = repository_bom(case_number)
@@ -224,7 +231,7 @@ def get_bom(case_number: str):
 
 
 @app.get("/api/v1/cases/{case_number}/assessments")
-def get_assessments(case_number: str):
+def get_assessments(case_number: str = Path(min_length=1, max_length=50)):
     if not repository_case(case_number):
         raise HTTPException(status_code=404, detail="Assessments not found")
     return {"items": repository_assessments(case_number)}
@@ -232,8 +239,8 @@ def get_assessments(case_number: str):
 
 @app.post("/api/v1/cases/{case_number}/evidence/review")
 def review_evidence(
-    case_number: str,
     review: EvidenceReview,
+    case_number: str = Path(min_length=1, max_length=50),
     identity: dict = Depends(require_authenticated),
 ):
     if review.decision not in {"Approved", "Rejected", "Pending Review"}:
@@ -250,7 +257,7 @@ def review_evidence(
 
 
 @app.post("/api/v1/cases/{case_number}/coc/preview")
-def coc_preview(case_number: str):
+def coc_preview(case_number: str = Path(min_length=1, max_length=50)):
     case = repository_case(case_number)
     if not case:
         raise HTTPException(status_code=404, detail="Case not found")
@@ -280,8 +287,8 @@ def coc_preview(case_number: str):
 
 @app.post("/api/v1/cases/{case_number}/coc/issue")
 def coc_issue(
-    case_number: str,
     issue: CoCIssue,
+    case_number: str = Path(min_length=1, max_length=50),
     identity: dict = Depends(require_authenticated),
 ):
     approver = identity["name"] or issue.approver
@@ -292,14 +299,14 @@ def coc_issue(
 
 
 @app.get("/api/v1/cases/{case_number}/coc")
-def coc_list(case_number: str):
+def coc_list(case_number: str = Path(min_length=1, max_length=50)):
     if not repository_case(case_number):
         raise HTTPException(status_code=404, detail="Case not found")
     return {"items": list_coc_certificates(case_number), "total": len(list_coc_certificates(case_number))}
 
 
 @app.get("/api/v1/cases/{case_number}/supplier-requests")
-def supplier_requests(case_number: str):
+def supplier_requests(case_number: str = Path(min_length=1, max_length=50)):
     if not repository_case(case_number):
         raise HTTPException(status_code=404, detail="Case not found")
     items = list_supplier_requests(case_number)
@@ -308,8 +315,8 @@ def supplier_requests(case_number: str):
 
 @app.post("/api/v1/supplier-requests/{request_id}/followups")
 def supplier_followup(
-    request_id: int,
     followup: SupplierFollowup,
+    request_id: int = Path(gt=0),
     identity: dict = Depends(require_authenticated),
 ):
     if not followup.note.strip():
@@ -328,8 +335,8 @@ def tasks(assignee: Optional[str] = None, status: Optional[str] = None):
 
 @app.post("/api/v1/tasks/{task_id}/complete")
 def complete(
-    task_id: int,
     completion: TaskCompletion,
+    task_id: int = Path(gt=0),
     identity: dict = Depends(require_authenticated),
 ):
     actor = identity["name"] or completion.actor
@@ -347,8 +354,8 @@ def notifications(recipient: Optional[str] = None):
 
 @app.post("/api/v1/notifications/{notification_id}/read")
 def notification_read(
-    notification_id: int,
     identity: dict = Depends(require_authenticated),
+    notification_id: int = Path(gt=0),
 ):
     if not mark_notification_read(notification_id):
         raise HTTPException(status_code=404, detail="Notification not found")
@@ -356,7 +363,7 @@ def notification_read(
 
 
 @app.get("/api/v1/cases/{case_number}/tracker/preview")
-def tracker_preview(case_number: str):
+def tracker_preview(case_number: str = Path(min_length=1, max_length=50)):
     preview = get_tracker_preview(case_number)
     if not preview:
         raise HTTPException(status_code=404, detail="Case not found")
@@ -365,8 +372,8 @@ def tracker_preview(case_number: str):
 
 @app.post("/api/v1/cases/{case_number}/tracker/approve")
 def tracker_approve(
-    case_number: str,
     approval: TrackerApproval,
+    case_number: str = Path(min_length=1, max_length=50),
     identity: dict = Depends(require_authenticated),
 ):
     approver = identity["name"] or approval.approver
@@ -377,7 +384,7 @@ def tracker_approve(
 
 
 @app.get("/api/v1/search")
-def search(q: str = Query(max_length=200)):
+def search(q: str = Query(min_length=1, max_length=200)):
     q = q.lower()
     results = []
     for case in repository_cases():

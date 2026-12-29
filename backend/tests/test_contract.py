@@ -2,9 +2,14 @@ import json
 import sys
 from pathlib import Path
 
+from fastapi.testclient import TestClient
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.main import app
+
+
+client = TestClient(app)
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -55,3 +60,27 @@ def test_contract_declares_security_for_mutations():
         if operation:
             post = operation.get("post")
             assert post
+
+
+def test_mutation_payload_contract_rejects_extra_fields():
+    response = client.post(
+        "/api/v1/power-automate/trigger",
+        json={
+            "case_number": "20961",
+            "action": "supplier-followup",
+            "unexpected": "value",
+        },
+    )
+    assert response.status_code == 422
+
+
+def test_evidence_contract_rejects_unsupported_decision():
+    response = client.post(
+        "/api/v1/cases/20961/evidence/review",
+        json={
+            "part": "SYN-COMP-205",
+            "regulation": "RoHS",
+            "decision": "Unsupported",
+        },
+    )
+    assert response.status_code == 422

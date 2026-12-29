@@ -200,7 +200,7 @@ def power_automate_trigger(
 
 
 @app.get("/api/v1/dashboard")
-def dashboard():
+def dashboard(identity: dict = Depends(require_authenticated)):
     cases = repository_cases()
     return {
         "case_counts": {"open": 2, "in_process": 2, "overdue": 1, "closed": 0},
@@ -222,13 +222,17 @@ def dashboard():
 def list_cases(
     search: Optional[str] = Query(default=None, max_length=200),
     status: Optional[Literal["In Process", "Closed", "Open"]] = Query(default=None),
+    identity: dict = Depends(require_authenticated),
 ):
     result = repository_cases(search=search, status=status)
     return {"items": result, "total": len(result)}
 
 
 @app.get("/api/v1/cases/{case_number}")
-def get_case(case_number: str = Path(min_length=1, max_length=50)):
+def get_case(
+    case_number: str = Path(min_length=1, max_length=50),
+    identity: dict = Depends(require_authenticated),
+):
     case = repository_case(case_number)
     if not case:
         raise HTTPException(status_code=404, detail="Case not found")
@@ -236,7 +240,10 @@ def get_case(case_number: str = Path(min_length=1, max_length=50)):
 
 
 @app.get("/api/v1/cases/{case_number}/bom")
-def get_bom(case_number: str = Path(min_length=1, max_length=50)):
+def get_bom(
+    case_number: str = Path(min_length=1, max_length=50),
+    identity: dict = Depends(require_authenticated),
+):
     if not repository_case(case_number):
         raise HTTPException(status_code=404, detail="BOM not found")
     rows = repository_bom(case_number)
@@ -245,7 +252,10 @@ def get_bom(case_number: str = Path(min_length=1, max_length=50)):
 
 
 @app.get("/api/v1/cases/{case_number}/assessments")
-def get_assessments(case_number: str = Path(min_length=1, max_length=50)):
+def get_assessments(
+    case_number: str = Path(min_length=1, max_length=50),
+    identity: dict = Depends(require_authenticated),
+):
     if not repository_case(case_number):
         raise HTTPException(status_code=404, detail="Assessments not found")
     return {"items": repository_assessments(case_number)}
@@ -271,7 +281,10 @@ def review_evidence(
 
 
 @app.post("/api/v1/cases/{case_number}/coc/preview")
-def coc_preview(case_number: str = Path(min_length=1, max_length=50)):
+def coc_preview(
+    case_number: str = Path(min_length=1, max_length=50),
+    identity: dict = Depends(require_authenticated),
+):
     case = repository_case(case_number)
     if not case:
         raise HTTPException(status_code=404, detail="Case not found")
@@ -313,14 +326,20 @@ def coc_issue(
 
 
 @app.get("/api/v1/cases/{case_number}/coc")
-def coc_list(case_number: str = Path(min_length=1, max_length=50)):
+def coc_list(
+    case_number: str = Path(min_length=1, max_length=50),
+    identity: dict = Depends(require_authenticated),
+):
     if not repository_case(case_number):
         raise HTTPException(status_code=404, detail="Case not found")
     return {"items": list_coc_certificates(case_number), "total": len(list_coc_certificates(case_number))}
 
 
 @app.get("/api/v1/cases/{case_number}/supplier-requests")
-def supplier_requests(case_number: str = Path(min_length=1, max_length=50)):
+def supplier_requests(
+    case_number: str = Path(min_length=1, max_length=50),
+    identity: dict = Depends(require_authenticated),
+):
     if not repository_case(case_number):
         raise HTTPException(status_code=404, detail="Case not found")
     items = list_supplier_requests(case_number)
@@ -342,7 +361,11 @@ def supplier_followup(
 
 
 @app.get("/api/v1/tasks")
-def tasks(assignee: Optional[str] = None, status: Optional[str] = None):
+def tasks(
+    assignee: Optional[str] = None,
+    status: Optional[str] = None,
+    identity: dict = Depends(require_authenticated),
+):
     items = list_tasks(assignee=assignee, status=status)
     return {"items": items, "total": len(items)}
 
@@ -360,7 +383,8 @@ def complete(
 
 
 @app.get("/api/v1/notifications")
-def notifications(recipient: Optional[str] = None):
+def notifications(identity: dict = Depends(require_authenticated)):
+    recipient = identity["name"] or "Alex Morgan"
     items = list_notifications(recipient=recipient)
     unread = len([item for item in items if item["read_at"] is None])
     return {"items": items, "total": len(items), "unread": unread}
@@ -371,13 +395,17 @@ def notification_read(
     identity: dict = Depends(require_authenticated),
     notification_id: int = Path(gt=0),
 ):
-    if not mark_notification_read(notification_id):
+    recipient = identity["name"] or "Alex Morgan"
+    if not mark_notification_read(notification_id, recipient):
         raise HTTPException(status_code=404, detail="Notification not found")
     return {"notification_id": notification_id, "status": "Read"}
 
 
 @app.get("/api/v1/cases/{case_number}/tracker/preview")
-def tracker_preview(case_number: str = Path(min_length=1, max_length=50)):
+def tracker_preview(
+    case_number: str = Path(min_length=1, max_length=50),
+    identity: dict = Depends(require_authenticated),
+):
     preview = get_tracker_preview(case_number)
     if not preview:
         raise HTTPException(status_code=404, detail="Case not found")
@@ -398,7 +426,10 @@ def tracker_approve(
 
 
 @app.get("/api/v1/search")
-def search(q: str = Query(min_length=1, max_length=200)):
+def search(
+    q: str = Query(min_length=1, max_length=200),
+    identity: dict = Depends(require_authenticated),
+):
     q = q.lower()
     results = []
     for case in repository_cases():
@@ -411,7 +442,7 @@ def search(q: str = Query(min_length=1, max_length=200)):
 
 
 @app.get("/api/v1/declarations")
-def declarations():
+def declarations(identity: dict = Depends(require_authenticated)):
     return {
         "items": [
             {

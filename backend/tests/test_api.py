@@ -216,6 +216,34 @@ def test_notifications_support_unread_and_read_state():
     assert read.json()["status"] == "Read"
 
 
+def test_notifications_reject_other_recipient(monkeypatch):
+    from app.repository import mark_notification_read
+
+    seed = client.get("/api/v1/notifications")
+    notification_id = seed.json()["items"][0]["id"]
+    assert mark_notification_read(notification_id, "Different User") is False
+
+
+def test_business_read_routes_require_entra_auth(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("AUTH_MODE", "entra")
+    monkeypatch.setenv("ENTRA_TENANT_ID", "synthetic-tenant")
+    monkeypatch.setenv("ENTRA_CLIENT_ID", "synthetic-client")
+    monkeypatch.setenv("ENTRA_REQUIRED_ROLE", "Stewardship.Writer")
+
+    for path in (
+        "/api/v1/dashboard",
+        "/api/v1/cases",
+        "/api/v1/cases/20961/bom",
+        "/api/v1/tasks",
+        "/api/v1/notifications",
+        "/api/v1/search?q=20961",
+        "/api/v1/declarations",
+    ):
+        response = client.get(path)
+        assert response.status_code == 401
+
+
 def test_dashboard_exposes_portfolio_chart_metrics():
     response = client.get("/api/v1/dashboard")
     assert response.status_code == 200

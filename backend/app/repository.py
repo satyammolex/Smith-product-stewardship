@@ -783,11 +783,12 @@ def list_notifications(recipient=None):
     ]
 
 
-def mark_notification_read(notification_id):
+def mark_notification_read(notification_id, recipient):
     with connect() as db:
         cursor = db.execute(
-            "UPDATE notifications SET read_at = CURRENT_TIMESTAMP WHERE id = ?",
-            (notification_id,),
+            "UPDATE notifications SET read_at = CURRENT_TIMESTAMP "
+            "WHERE id = ? AND recipient = ?",
+            (notification_id, recipient),
         )
     return cursor.rowcount > 0
 

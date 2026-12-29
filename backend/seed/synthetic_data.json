@@ -1,0 +1,21 @@
+{
+  "label": "FICTIONAL DEMONSTRATION DATA",
+  "cases": [
+    {
+      "case_number": "20961",
+      "customer": "Synthetic Aerospace Customer",
+      "owner": "Alex Morgan",
+      "status": "In Process",
+      "requested_regulations": ["RoHS", "REACH SVHC", "Annex XVII", "FMD", "IMDS", "TSCA PBT", "EU POPs", "PFAS", "Prop65"],
+      "finished_goods": ["SYN-FG-001", "SYN-FG-002", "SYN-FG-003"]
+    },
+    {
+      "case_number": "000245",
+      "customer": "Synthetic Test Customer",
+      "owner": "Jamie Chen",
+      "status": "In Process",
+      "requested_regulations": ["RoHS", "REACH SVHC"],
+      "finished_goods": ["SYN-FG-104"]
+    }
+  ]
+}

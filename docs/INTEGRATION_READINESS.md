@@ -1,0 +1,12 @@
+# Integration Readiness Checklist
+
+| Integration | Demo status | Production prerequisite |
+|---|---|---|
+| Microsoft Entra ID | Pending | App registration, redirect URIs, scopes and RBAC mapping |
+| SharePoint/Graph | Pending | Least-privilege app registration and approved document libraries |
+| Salesforce | Pending | Named credential or approved OAuth connection |
+| Dataverse | Pending | Environment, application identity and table permissions |
+| Power Automate | Pending | Approved flows and service account |
+| Local documents | Ready | Synthetic demo documents only |
+
+Live integration writes are disabled in the prototype. An authorized connection must support ETag/optimistic concurrency, retry, audit, backup and exact readback.

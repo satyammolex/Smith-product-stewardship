@@ -1,0 +1,291 @@
+from typing import Optional
+
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+from .repository import (
+    approve_tracker_preview,
+    complete_task,
+    get_assessments as repository_assessments,
+    get_bom as repository_bom,
+    get_case as repository_case,
+    get_tracker_preview,
+    initialize,
+    issue_coc_certificate,
+    list_coc_certificates,
+    list_cases as repository_cases,
+    list_supplier_requests,
+    list_tasks,
+    list_notifications,
+    mark_notification_read,
+    record_supplier_followup,
+    update_assessment,
+)
+
+initialize()
+
+app = FastAPI(
+    title="Stewardship One API",
+    version="0.1.0",
+    description="Synthetic Product Stewardship workflow API",
+)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+class CaseSummary(BaseModel):
+    case_number: str
+    customer: str
+    business_unit: str
+    owner: str
+    stage: str
+    status: str
+    requested_regulations: list[str]
+    finished_goods: list[str]
+    opened_at: str
+    updated_at: str
+
+
+class EvidenceReview(BaseModel):
+    part: str
+    regulation: str
+    decision: str
+    reviewer: str = "Synthetic Reviewer"
+
+
+class TrackerApproval(BaseModel):
+    approver: str
+
+
+class CoCIssue(BaseModel):
+    approver: str
+    approval_identity: str
+
+
+class SupplierFollowup(BaseModel):
+    actor: str
+    note: str
+
+
+class TaskCompletion(BaseModel):
+    actor: str
+
+
+@app.get("/api/v1/health")
+def health():
+    return {"status": "ok", "mode": "local", "database": "local SQLite", "live_integrations": "pending"}
+
+
+@app.get("/api/v1/dashboard")
+def dashboard():
+    cases = repository_cases()
+    return {
+        "case_counts": {"open": 2, "in_process": 2, "overdue": 1, "closed": 0},
+        "completed_cases": 0,
+        "parts_listed": 3,
+        "declarations": 2,
+        "growth": {"percent": 12.5, "period": "Overall portfolio growth"},
+        "pending_reviews": 3,
+        "supplier_responses_due": 1,
+        "workload": [
+            {"owner": "Alex Morgan", "cases": 1, "overdue": 1},
+            {"owner": "Jamie Chen", "cases": 1, "overdue": 0},
+        ],
+        "recent_cases": cases,
+    }
+
+
+@app.get("/api/v1/cases")
+def list_cases(search: Optional[str] = Query(default=None), status: Optional[str] = None):
+    result = repository_cases(search=search, status=status)
+    return {"items": result, "total": len(result)}
+
+
+@app.get("/api/v1/cases/{case_number}")
+def get_case(case_number: str):
+    case = repository_case(case_number)
+    if not case:
+        raise HTTPException(status_code=404, detail="Case not found")
+    return case
+
+
+@app.get("/api/v1/cases/{case_number}/bom")
+def get_bom(case_number: str):
+    if not repository_case(case_number):
+        raise HTTPException(status_code=404, detail="BOM not found")
+    rows = repository_bom(case_number)
+    unique_parts = len({row["part"] for row in rows})
+    return {"occurrences": len(rows), "unique_parts": unique_parts, "items": rows}
+
+
+@app.get("/api/v1/cases/{case_number}/assessments")
+def get_assessments(case_number: str):
+    if not repository_case(case_number):
+        raise HTTPException(status_code=404, detail="Assessments not found")
+    return {"items": repository_assessments(case_number)}
+
+
+@app.post("/api/v1/cases/{case_number}/evidence/review")
+def review_evidence(case_number: str, review: EvidenceReview):
+    if review.decision not in {"Approved", "Rejected", "Pending Review"}:
+        raise HTTPException(status_code=422, detail="Unsupported review decision")
+    if not update_assessment(
+        case_number,
+        review.part,
+        review.regulation,
+        review.decision,
+        review.reviewer,
+    ):
+        raise HTTPException(status_code=404, detail="Assessment not found")
+    return {"case_number": case_number, "result": "recorded", "decision": review.decision}
+
+
+@app.post("/api/v1/cases/{case_number}/coc/preview")
+def coc_preview(case_number: str):
+    case = repository_case(case_number)
+    if not case:
+        raise HTTPException(status_code=404, detail="Case not found")
+    assessments = repository_assessments(case_number)
+    unresolved = [item for item in assessments if item["review"] != "Approved"]
+    if not assessments:
+        return {
+            "eligible": False,
+            "reason": "No evidence assessment matrix exists",
+            "finished_goods": [],
+            "blocked_items": [],
+        }
+    if unresolved:
+        return {
+            "eligible": False,
+            "reason": "Unverified or unresolved evidence",
+            "finished_goods": [],
+            "blocked_items": unresolved,
+        }
+    return {
+        "eligible": True,
+        "reason": "All mapped evidence is approved",
+        "finished_goods": case["finished_goods"],
+        "blocked_items": [],
+    }
+
+
+@app.post("/api/v1/cases/{case_number}/coc/issue")
+def coc_issue(case_number: str, issue: CoCIssue):
+    certificate, error = issue_coc_certificate(case_number, issue.approver)
+    if error:
+        raise HTTPException(status_code=409, detail=error)
+    return certificate
+
+
+@app.get("/api/v1/cases/{case_number}/coc")
+def coc_list(case_number: str):
+    if not repository_case(case_number):
+        raise HTTPException(status_code=404, detail="Case not found")
+    return {"items": list_coc_certificates(case_number), "total": len(list_coc_certificates(case_number))}
+
+
+@app.get("/api/v1/cases/{case_number}/supplier-requests")
+def supplier_requests(case_number: str):
+    if not repository_case(case_number):
+        raise HTTPException(status_code=404, detail="Case not found")
+    items = list_supplier_requests(case_number)
+    return {"items": items, "total": len(items)}
+
+
+@app.post("/api/v1/supplier-requests/{request_id}/followups")
+def supplier_followup(request_id: int, followup: SupplierFollowup):
+    if not followup.note.strip():
+        raise HTTPException(status_code=422, detail="Follow-up note is required")
+    if not record_supplier_followup(request_id, followup.actor, followup.note):
+        raise HTTPException(status_code=404, detail="Supplier request not found")
+    return {"request_id": request_id, "result": "recorded"}
+
+
+@app.get("/api/v1/tasks")
+def tasks(assignee: Optional[str] = None, status: Optional[str] = None):
+    items = list_tasks(assignee=assignee, status=status)
+    return {"items": items, "total": len(items)}
+
+
+@app.post("/api/v1/tasks/{task_id}/complete")
+def complete(task_id: int, completion: TaskCompletion):
+    if not complete_task(task_id, completion.actor):
+        raise HTTPException(status_code=404, detail="Task not found")
+    return {"task_id": task_id, "status": "Completed"}
+
+
+@app.get("/api/v1/notifications")
+def notifications(recipient: Optional[str] = None):
+    items = list_notifications(recipient=recipient)
+    unread = len([item for item in items if item["read_at"] is None])
+    return {"items": items, "total": len(items), "unread": unread}
+
+
+@app.post("/api/v1/notifications/{notification_id}/read")
+def notification_read(notification_id: int):
+    if not mark_notification_read(notification_id):
+        raise HTTPException(status_code=404, detail="Notification not found")
+    return {"notification_id": notification_id, "status": "Read"}
+
+
+@app.get("/api/v1/cases/{case_number}/tracker/preview")
+def tracker_preview(case_number: str):
+    preview = get_tracker_preview(case_number)
+    if not preview:
+        raise HTTPException(status_code=404, detail="Case not found")
+    return preview
+
+
+@app.post("/api/v1/cases/{case_number}/tracker/approve")
+def tracker_approve(case_number: str, approval: TrackerApproval):
+    preview = approve_tracker_preview(case_number, approval.approver)
+    if not preview:
+        raise HTTPException(status_code=404, detail="Tracker change set not found")
+    return preview
+
+
+@app.get("/api/v1/search")
+def search(q: str):
+    q = q.lower()
+    results = []
+    for case in repository_cases():
+        if q in case["case_number"].lower() or q in case["customer"].lower():
+            results.append({"type": "Case", "title": case["case_number"], "subtitle": case["customer"]})
+    for row in repository_bom("20961"):
+        if q in row["part"].lower():
+            results.append({"type": "Part", "title": row["part"], "subtitle": row["description"]})
+    return {"items": results}
+
+
+@app.get("/api/v1/declarations")
+def declarations():
+    return {
+        "items": [
+            {
+                "declaration_number": "SYN-DEC-001",
+                "type": "RoHS",
+                "supplier": "Synthetic Supplier Alpha",
+                "part": "SYN-COMP-100",
+                "revision": "A",
+                "status": "Approved",
+                "valid_through": "2027-12-31",
+                "coverage": "Exact-part declaration",
+            },
+            {
+                "declaration_number": "SYN-DEC-002",
+                "type": "REACH SVHC",
+                "supplier": "Synthetic Supplier Alpha",
+                "part": "SYN-COMP-100",
+                "revision": "A",
+                "status": "Approved",
+                "valid_through": "2027-12-31",
+                "coverage": "Exact-part declaration",
+            },
+        ],
+        "total": 2,
+    }
